@@ -193,10 +193,6 @@
   overflow: hidden;
 }
 
-.photoCard:first-child {
-  width: 192px;
-}
-
 .photoCard img {
   display: block;
   width: 100%;
