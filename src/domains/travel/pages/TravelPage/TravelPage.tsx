@@ -8,6 +8,7 @@ import MiniMapMarker from '../../components/Map/MiniMapMarker';
 import DeleteConfirmModal from '@components/Modal/DeleteConfirmModal';
 import ShareModal from '@components/Modal/ShareModal';
 import ErrorPage from '@components/ErrorPage/ErrorPage';
+import { snackbarManager } from '@components/Snackbar/manager';
 import EditIcon from '@assets/icons/edit-outline.svg?react';
 import ShareIcon from '@assets/icons/share-outline.svg?react';
 import TrashIcon from '@assets/icons/trash-outline.svg?react';
@@ -40,8 +41,6 @@ export default function TravelPage() {
     status: travelStatus,
     request: fetchTravel,
   } = useApi(travelService.getTravel);
-
-  const { request: deleteTravel } = useApi(travelService.deleteTravel);
 
   const { data: sharedUrlData, request: fetchSharedUrl } = useApi(
     travelService.getSharedUrl
@@ -130,14 +129,20 @@ export default function TravelPage() {
 
   const handleConfirmDelete = async () => {
     const token = localStorage.getItem('accessToken');
-    if (travelId && token) {
-      await deleteTravel(Number(travelId), token);
+    if (!travelId || !token) return;
+
+    try {
+      await travelService.deleteTravel(Number(travelId), token);
+      setShowDeleteModal(false);
+      snackbarManager.add({ description: '여행이 삭제되었습니다.' });
       navigate('/my-travel', {
         viewTransition: true,
         state: { forward: true },
       }); // Go back to list after delete
+    } catch (error) {
+      console.error('Failed to delete travel:', error);
+      snackbarManager.add({ description: '여행 삭제에 실패했습니다.' });
     }
-    setShowDeleteModal(false);
   };
 
   const handleEditClick = () => {
