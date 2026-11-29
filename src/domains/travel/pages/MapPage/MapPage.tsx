@@ -8,6 +8,7 @@ import AppBar from '@components/AppBar/AppBar';
 import NavigationBar from '@components/NavigationBar/NavigationBar';
 import { snackbarManager } from '@components/Snackbar/manager';
 import { photoService } from 'src/apis/services/photo';
+import { findTravelIdForPhoto } from './findTravelIdForPhoto';
 import type { PhotoMarkerData } from '../../types/photo.type';
 import classes from './MapPage.module.css';
 
@@ -108,28 +109,14 @@ export default function MapPage() {
   const handleViewPhoto = async (photoId: number) => {
     try {
       const token = localStorage.getItem('accessToken') || '';
+      const travelId = await findTravelIdForPhoto(photoId, token);
 
-      // We must find the travelId that contains this photoId
-      // because the photo object doesn't have travelId and TravelPhotoComment requires it.
-      const travelsRes = await import('src/apis/services/travel').then(m =>
-        m.travelService.getTravels(token)
-      );
-      if (!travelsRes.data) return;
-
-      for (const travel of travelsRes.data) {
-        const detailRes = await import('src/apis/services/travel').then(m =>
-          m.travelService.getTravel(travel.travelId, token)
-        );
-        if (detailRes.data) {
-          const allPhotos = detailRes.data.days.flatMap(day => day.photos);
-          if (allPhotos.find(p => p.photoId === photoId)) {
-            navigate(
-              `/travel/${travel.travelId}/photos/${photoId}/travel-photo-comment`,
-              { viewTransition: true, state: { forward: true } }
-            );
-            return;
-          }
-        }
+      if (travelId !== null) {
+        navigate(`/travel/${travelId}/photos/${photoId}/travel-photo-comment`, {
+          viewTransition: true,
+          state: { forward: true },
+        });
+        return;
       }
 
       snackbarManager.add({
