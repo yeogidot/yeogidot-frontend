@@ -1,4 +1,4 @@
-import type { ForwardedRef, ReactNode } from 'react';
+import type { Ref, ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { MemoryRouter } from 'react-router-dom';
@@ -37,35 +37,27 @@ vi.mock('../../components/Map/SelectedPhotoCard', () => ({
   ),
 }));
 
-vi.mock('react-naver-maps', async () => {
-  const React = await vi.importActual<typeof import('react')>('react');
+vi.mock('../../components/Map/MapPhotoMarker', () => ({
+  default: ({
+    onClick,
+    selected,
+  }: {
+    onClick: () => void;
+    selected: boolean;
+  }) => (
+    <button type="button" aria-pressed={selected} onClick={onClick}>
+      Marker
+    </button>
+  ),
+}));
+
+vi.mock('react-naver-maps', () => {
   const initialBounds = {
     getSW: () => ({ lat: () => 32, lng: () => 125 }),
     getNE: () => ({ lat: () => 39, lng: () => 132 }),
   };
   const map = { getBounds: () => initialBounds };
-
-  const NaverMap = React.forwardRef(
-    (
-      { children, onInit }: { children?: ReactNode; onInit?: () => void },
-      ref: ForwardedRef<typeof map>
-    ) => {
-      const initialized = React.useRef(false);
-
-      React.useLayoutEffect(() => {
-        if (initialized.current) return;
-        initialized.current = true;
-        if (typeof ref === 'function') {
-          ref(map);
-        } else if (ref) {
-          ref.current = map;
-        }
-        onInit?.();
-      }, [onInit, ref]);
-
-      return React.createElement('div', null, children);
-    }
-  );
+  let initialized = false;
 
   return {
     Container: ({
@@ -74,10 +66,30 @@ vi.mock('react-naver-maps', async () => {
     }: {
       children?: ReactNode;
       className?: string;
-    }) => React.createElement('div', { className }, children),
-    NaverMap,
-    CustomOverlay: ({ children }: { children?: ReactNode }) =>
-      React.createElement(React.Fragment, null, children),
+    }) => <div className={className}>{children}</div>,
+    NaverMap: ({
+      children,
+      onInit,
+      ref,
+    }: {
+      children?: ReactNode;
+      onInit?: () => void;
+      ref?: Ref<typeof map>;
+    }) => {
+      if (typeof ref === 'function') {
+        ref(map);
+      } else if (ref) {
+        ref.current = map;
+      }
+
+      if (!initialized) {
+        initialized = true;
+        setTimeout(() => onInit?.(), 0);
+      }
+
+      return <div>{children}</div>;
+    },
+    CustomOverlay: ({ children }: { children?: ReactNode }) => <>{children}</>,
   };
 });
 
@@ -113,10 +125,12 @@ describe('MapPage initial photo information', () => {
     );
 
     await expect
-      .element(screen.getByRole('button', { name: '사진 선택' }))
+      .element(screen.getByRole('button', { name: 'Marker' }))
       .toBeInTheDocument();
     await vi.waitFor(() => {
       expect(getPhoto).toHaveBeenCalledWith(42, 'test-token');
     });
+    await screen.getByRole('button', { name: 'Marker' }).click();
+    await expect.element(screen.getByText('부산 광안리')).toBeInTheDocument();
   });
 });
