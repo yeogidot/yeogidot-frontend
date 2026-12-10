@@ -6,17 +6,27 @@ export async function findTravelIdForPhoto(photoId: number, token: string) {
 
   if (!travels) return null;
 
-  // Fetch travel details concurrently instead of waiting for every trip in order.
-  const matchingTravelIds = await Promise.all(
+  // Keep the detail lookups concurrent, but let each request fail independently.
+  const results = await Promise.all(
     travels.map(async travel => {
-      const response = await travelService.getTravel(travel.travelId, token);
-      const hasPhoto = response.data?.days.some(day =>
-        day.photos.some(photo => photo.photoId === photoId)
-      );
+      try {
+        const response = await travelService.getTravel(travel.travelId, token);
+        const hasPhoto = response.data?.days.some(day =>
+          day.photos.some(photo => photo.photoId === photoId)
+        );
 
-      return hasPhoto ? travel.travelId : null;
+        return { ok: true as const, travelId: travel.travelId, hasPhoto };
+      } catch (error) {
+        return { ok: false as const, travelId: travel.travelId, error };
+      }
     })
   );
 
-  return matchingTravelIds.find(travelId => travelId !== null) ?? null;
+  const matchingTravel = results.find(result => result.ok && result.hasPhoto);
+  if (matchingTravel?.ok) return matchingTravel.travelId;
+
+  const failedRequest = results.find(result => !result.ok);
+  if (failedRequest && !failedRequest.ok) throw failedRequest.error;
+
+  return null;
 }

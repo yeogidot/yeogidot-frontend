@@ -67,6 +67,37 @@ describe('findTravelIdForPhoto', () => {
     await expect(findTravelIdForPhoto(42, 'test-token')).resolves.toBeNull();
   });
 
+  it('returns a matching travel even if another travel detail request fails', async () => {
+    getTravels.mockResolvedValue({
+      data: [{ travelId: 1 }, { travelId: 2 }],
+    });
+    getTravel.mockImplementation(async (travelId: number) => {
+      if (travelId === 1) {
+        return { data: { days: [{ photos: [{ photoId: 42 }] }] } };
+      }
+      throw new Error('Travel detail request failed');
+    });
+
+    await expect(findTravelIdForPhoto(42, 'test-token')).resolves.toBe(1);
+    expect(getTravel).toHaveBeenCalledTimes(2);
+  });
+
+  it('throws when no travel matches and at least one detail request fails', async () => {
+    getTravels.mockResolvedValue({
+      data: [{ travelId: 1 }, { travelId: 2 }],
+    });
+    getTravel.mockImplementation(async (travelId: number) => {
+      if (travelId === 1) {
+        return { data: { days: [{ photos: [] }] } };
+      }
+      throw new Error('Travel detail request failed');
+    });
+
+    await expect(findTravelIdForPhoto(42, 'test-token')).rejects.toThrow(
+      'Travel detail request failed'
+    );
+  });
+
   it('returns null when the travel list has no data', async () => {
     getTravels.mockResolvedValue({ data: undefined });
 
