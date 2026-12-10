@@ -4,6 +4,7 @@ import type {
   LoginInput,
   Token,
   ChangePasswordInput,
+  MyProfile,
 } from 'src/domains/auth/types/auth.type';
 
 export const authService = {
@@ -12,6 +13,9 @@ export const authService = {
   },
   login: (input: LoginInput) => {
     return http.post<Token>('/api/auth/login', input);
+  },
+  getMe: (token: string) => {
+    return http.get<MyProfile>('/api/auth/me', token);
   },
   logout: () => {
     return http.post<string>('/api/auth/login', undefined);

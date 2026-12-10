@@ -70,6 +70,8 @@ export interface Comment {
   commentId: number;
   content: string;
   createdAt: string;
+  writerId?: number;
+  nickname?: string | null;
 }
 
 export type UploadedFullPhoto = uploadedPhoto & PhotoMetadata;
