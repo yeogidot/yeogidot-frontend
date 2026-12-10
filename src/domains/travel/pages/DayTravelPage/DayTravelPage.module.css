@@ -1,120 +1,358 @@
-.container {
-  position: relative;
-  width: 100%;
-  height: 952px;
-  overflow: hidden;
-  font-family: sans-serif;
+.page {
+  min-height: 100dvh;
+  background: #f8f9ff;
+  color: #121c2a;
 }
 
-
-.panel {
-  position: absolute;
-  top: 400px;
-  bottom: 0;
-  width: 100%;
-  height: 100%;
-  padding: 24px;
-  box-sizing: border-box;
-  background: rgba(255, 255, 255);
-  z-index: 1;
-  overflow-y: auto;
-  border-radius: 5px 5px 0 0;
-}
-
-/* 제목 + 버튼 일렬 배치 */
-.headerRow {
-  display: flex;
-  justify-content: space-between;
+.appBar {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 10;
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
   align-items: center;
-  width: 100%;
-  height: 39px;
-}
-
-.header h1,
-h2 {
-  display: inline;
-}
-
-.header h2 {
-  color: #5B5B5B;
-  margin-left: 5px;
-}
-
-/* 버튼 3개를 가로로 나란히 */
-.buttonGroup {
-  display: flex;
-  gap: 13px;
-  /*버튼 사이 간격 */
-}
-
-.travelInformation {
-  font-size: 16px;
-  color: #000000;
-}
-
-.travelInformation>div {
-  color: #5B5B5B;
-}
-
-h1,
-h3 {
-  margin-top: 0;
-  margin-bottom: 0;
-  color: #000000;
-}
-
-h3 {
-  height: 24px;
+  width: min(100%, 440px);
+  height: 56px;
+  margin-inline: auto;
+  padding-inline: 8px;
+  box-sizing: border-box;
+  background: rgba(248, 249, 255, 0.85);
+  box-shadow: 0 1px 8px 0 rgba(0, 0, 0, 0.04);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
 }
 
 .backButton {
-  position: absolute;
-  top: 59px;
-  left: 8px;
-}
-
-.dayTravelPhoto {
-  padding-top: 10px;
   display: flex;
-  gap: 7px;
-  overflow-x: auto;
-  padding-bottom: 4px;
+  justify-content: center;
+  align-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #121c2a;
+  cursor: pointer;
 }
 
-.dayTravelPhoto img {
-  width: 100px;
-  height: 100px;
-  object-fit: cover;
-  flex-shrink: 0;
-  border-radius: 5px;
+.backIcon {
+  width: 24px;
+  height: 24px;
 }
 
-.dayTravelLocation {
-  font-size: 16px;
-  height: 19px;
-  color: #5B5B5B;
+.appBarTitle {
+  margin: 0;
+  color: #182230;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 22px;
+  letter-spacing: -0.5px;
+  text-align: center;
 }
 
-.dailyCommentBox {
-  width: 100%;
-  height: 108px;
-  margin-top: 8px;
-  margin-left: auto;
-  margin-right: auto;
-  border-radius: 5px;
+.headerAction {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 44px;
+  height: 44px;
+}
+
+.deleteButton {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  color: #434655;
+  cursor: pointer;
+}
+
+.deleteIcon {
+  width: 22px;
+  height: 22px;
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  width: min(100%, 440px);
+  margin-inline: auto;
+  padding: 72px 16px 24px;
+  box-sizing: border-box;
+}
+
+.dayHeading h2 {
+  margin: 0;
+  color: #121c2a;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 28px;
+  letter-spacing: -0.55px;
+}
+
+.region {
   display: flex;
   align-items: center;
-  justify-content: center;
-  padding: 12px;
-  box-sizing: border-box;
+  gap: 4px;
+  margin-top: 2px;
+  color: #434655;
   font-size: 16px;
-  color: #5B5B5B;
-  text-align: center;
-  background: #F6F6F6;
+  line-height: 24px;
 }
 
+.regionIcon {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+  color: #2563eb;
+}
 
-.mapPhoto img {
-  width: 50px;
-  height: 50px;
+.diaryCard {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  min-height: 200px;
+  padding: 16px;
+  box-sizing: border-box;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.05);
+}
+
+.diaryActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+  width: 100%;
+}
+
+.editButton {
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #2563eb;
+  font: inherit;
+  font-size: 16px;
+  line-height: 24px;
+  cursor: pointer;
+}
+
+.quoteMark {
+  height: 34px;
+  color: rgba(37, 99, 235, 0.4);
+  font-size: 36px;
+  font-weight: 600;
+  line-height: 34px;
+}
+
+.diaryText {
+  margin: 0;
+  color: #121c2a;
+  font-size: 18px;
+  font-weight: 400;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.diaryInput {
+  width: 100%;
+  min-height: 88px;
+  padding: 0;
+  border: 0;
+  box-sizing: border-box;
+  background: transparent;
+  color: #121c2a;
+  font: inherit;
+  font-size: 18px;
+  font-weight: 400;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  resize: none;
+}
+
+.diaryInput:focus {
+  outline: none;
+}
+
+.diaryInput::placeholder {
+  color: #737686;
+}
+
+.diaryError {
+  margin: 0;
+  color: #d93025;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.cancelButton {
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #737686;
+  font: inherit;
+  font-size: 16px;
+  line-height: 24px;
+  cursor: pointer;
+}
+
+.saveButton {
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #2563eb;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 24px;
+  cursor: pointer;
+}
+
+.saveButton:disabled {
+  color: #c3c6d7;
+  cursor: default;
+}
+
+.emptyDiary {
+  margin: 0;
+  color: #737686;
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.timelineTitle {
+  margin: 0;
+  color: #121c2a;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 24px;
+}
+
+.photoGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.photoCard {
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+.photoButton,
+.photoImage {
+  display: block;
+  width: 100%;
+  height: 173px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: #e6eeff;
+  cursor: pointer;
+}
+
+.photoImage {
+  cursor: default;
+}
+
+.photoButton img,
+.photoImage img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.photoCaption {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 10px;
+  box-sizing: border-box;
+  color: #121c2a;
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.timeIcon {
+  position: relative;
+  width: 12px;
+  height: 12px;
+  flex: 0 0 auto;
+  border: 1.3px solid #737686;
+  border-radius: 50%;
+}
+
+.timeIcon::before,
+.timeIcon::after {
+  position: absolute;
+  content: '';
+  left: 50%;
+  top: 50%;
+  width: 1px;
+  background: #737686;
+  transform-origin: top;
+}
+
+.timeIcon::before {
+  height: 3px;
+}
+
+.timeIcon::after {
+  height: 2.5px;
+  transform: rotate(125deg);
+}
+
+.photoTime {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.photoRegion {
+  min-width: 0;
+  overflow: hidden;
+  color: #434655;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.emptyPhotos,
+.state {
+  margin: 0;
+  color: #737686;
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.state {
+  padding: 100px 16px;
+  text-align: center;
+}
+
+@media (max-width: 359px) {
+  .photoCaption {
+    gap: 3px;
+    padding-inline: 7px;
+    font-size: 14px;
+  }
 }

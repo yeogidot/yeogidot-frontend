@@ -1,23 +1,39 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import classes from './DayTravelPage.module.css';
-import EditButton from '@components/Buttons/EditButton/EditButton.tsx';
-import DeleteButton from '@components/Buttons/DeleteButton/DeleteButton.tsx';
-import BackButton from '@components/Buttons/BackButton/GrayBackButton/GrayBackButton.tsx';
-import BackgroundMap from '../../components/Map/Map.tsx';
-import DeleteConfirmModal from '@components/Modal/DeleteConfirmModal.tsx';
-import PhotoMarker from '../../components/Map/PhotoMarker.tsx';
+import ArrowBackIcon from '@assets/icons/arrow-back.svg?react';
+import LocationIcon from '@assets/icons/location-on.svg?react';
+import TrashIcon from '@assets/icons/trash-outline.svg?react';
+import DeleteConfirmModal from '@components/Modal/DeleteConfirmModal';
+import ErrorPage from '@components/ErrorPage/ErrorPage';
 import { travelService } from 'src/apis/services/travel';
 import { useApi } from 'src/hooks/api';
-import ErrorPage from '@components/ErrorPage/ErrorPage.tsx';
+import { formatDateDot } from '@utils/date';
+import { formatCardRegion } from '@utils/region';
+import classes from './DayTravelPage.module.css';
 
-const MAP_CENTER_LATITUDE_OFFSET = 0.007;
+const formatPhotoTime = (takenAt?: string | null) => {
+  if (!takenAt) return '--:--';
+
+  const date = new Date(takenAt);
+  if (Number.isNaN(date.getTime())) return '--:--';
+
+  return new Intl.DateTimeFormat('ko-KR', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+    timeZone: 'Asia/Seoul',
+  }).format(date);
+};
 
 export default function DayTravelPage() {
   const navigate = useNavigate();
-  // day is dayNumber
   const { travelId, day } = useParams<{ travelId: string; day: string }>();
   const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [isEditingDiary, setIsEditingDiary] = useState(false);
+  const [diaryDraft, setDiaryDraft] = useState('');
+  const [diarySaving, setDiarySaving] = useState(false);
+  const [diaryError, setDiaryError] = useState<string | null>(null);
+  const diaryInputRef = useRef<HTMLTextAreaElement>(null);
 
   const {
     data: travel,
@@ -36,56 +52,104 @@ export default function DayTravelPage() {
     }
   }, [travelId, fetchTravel]);
 
-  if (travelLoading) return <div>Loading...</div>;
-  if (travelError)
+  useEffect(() => {
+    if (!isEditingDiary) return;
+    const textarea = diaryInputRef.current;
+    if (!textarea) return;
+    textarea.focus();
+    textarea.style.height = 'auto';
+    textarea.style.height = `${textarea.scrollHeight}px`;
+  }, [isEditingDiary, diaryDraft]);
+
+  if (travelLoading) {
+    return <div className={classes.state}>불러오는 중...</div>;
+  }
+  if (travelError) {
     return <ErrorPage status={travelStatus} message={travelError} />;
-  if (!travel) return <div>No data found.</div>;
+  }
+  if (!travel) {
+    return <div className={classes.state}>여행 데이터를 찾을 수 없습니다.</div>;
+  }
 
-  // URL 파라미터로 받은 day에 해당하는 데이터 찾기
-  const dayNumber = Number(day);
-  const dayTravel = travel.days.find(d => d.dayNumber === dayNumber);
+  const dayTravel = travel.days.find(item => item.dayNumber === Number(day));
+  if (!dayTravel) {
+    return (
+      <div className={classes.state}>해당 일차의 여행 데이터가 없습니다.</div>
+    );
+  }
 
-  if (!dayTravel) return <div>해당 일차의 여행 데이터가 없습니다.</div>;
+  const photos = [...(dayTravel.photos ?? [])].sort((first, second) => {
+    if (!first.takenAt && !second.takenAt) return 0;
+    if (!first.takenAt) return 1;
+    if (!second.takenAt) return -1;
+    return (
+      new Date(first.takenAt).getTime() - new Date(second.takenAt).getTime()
+    );
+  });
+  const diaryContent = dayTravel.diary?.content?.trim() ?? '';
 
-  // Safe check for photos
-  const safePhotos = dayTravel.photos || [];
-  // Use .latitude and .longitude if they exist and are numbers (including 0)
-  const validPhotos = safePhotos.filter(
-    p =>
-      p.url && typeof p.latitude === 'number' && typeof p.longitude === 'number'
-  );
-  const latestPhoto = validPhotos.length > 0 ? validPhotos[0] : null;
+  const handleBackClick = () => navigate(-1);
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const dailyComment =
-    dayTravel.diary?.content ||
-    (dayTravel as any).diaryContent ||
-    (typeof dayTravel.diary === 'string' ? dayTravel.diary : undefined); // 일일 코멘트
-  const noComment = String('아직 여행일기가 없습니다.');
+  const handleDiaryEditClick = () => {
+    setDiaryDraft(diaryContent);
+    setDiaryError(null);
+    setIsEditingDiary(true);
+  };
 
-  const handleDeleteClick = () => setShowDeleteModal(true);
-  const handleCloseModal = () => setShowDeleteModal(false);
+  const handleDiaryCancelClick = () => {
+    setIsEditingDiary(false);
+    setDiaryDraft('');
+    setDiaryError(null);
+  };
+
+  const handleDiarySaveClick = async () => {
+    const token = localStorage.getItem('accessToken');
+    if (!token) return;
+
+    const content = diaryDraft.trim();
+
+    // 새 일기 작성 중 내용이 비어 있으면 저장 요청 없이 편집만 종료
+    if (!content && !dayTravel.diary?.logId) {
+      handleDiaryCancelClick();
+      return;
+    }
+
+    setDiarySaving(true);
+    setDiaryError(null);
+    try {
+      if (!content && dayTravel.diary?.logId) {
+        // 내용을 모두 지웠으면 기존 일기 기록 삭제
+        await travelService.deleteTravelLog(dayTravel.diary.logId, token);
+      } else if (dayTravel.diary?.logId) {
+        await travelService.updateTravelLog(
+          dayTravel.diary.logId,
+          content,
+          token
+        );
+      } else {
+        await travelService.createNewTravelLog(dayTravel.dayId, content, token);
+      }
+      setIsEditingDiary(false);
+      setDiaryDraft('');
+      await fetchTravel(Number(travelId), token);
+    } catch (error) {
+      console.error('여행일기 저장 실패:', error);
+      setDiaryError('저장에 실패했습니다. 잠시 후 다시 시도해 주세요.');
+    } finally {
+      setDiarySaving(false);
+    }
+  };
 
   const handleConfirmDelete = async () => {
     const token = localStorage.getItem('accessToken');
     if (dayTravel.dayId && token) {
       await deleteTravelDay(dayTravel.dayId, token);
-      navigate(-1); // Go back after delete
+      navigate(-1);
     }
     setShowDeleteModal(false);
   };
 
-  const handleEditClick = () => {
-    navigate(
-      `/travel/${travelId}/${day}/${dayTravel.diary ? 'travel-diary-edit-page' : 'travel-diary-page'}`,
-      {
-        viewTransition: true,
-        state: { forward: true },
-      }
-    );
-  };
-  const handleBackClick = () => navigate(-1);
-  const handlePhotoClick = (photoId: string | number) => {
+  const handlePhotoClick = (photoId: number) => {
     navigate(`/travel/${travelId}/photos/${photoId}/travel-photo-comment`, {
       viewTransition: true,
       state: { forward: true },
@@ -93,99 +157,161 @@ export default function DayTravelPage() {
   };
 
   return (
-    <div className={classes.container}>
-      <BackgroundMap
-        position={
-          latestPhoto?.latitude !== undefined &&
-          latestPhoto?.longitude !== undefined
-            ? {
-                lat:
-                  (latestPhoto.latitude as number) - MAP_CENTER_LATITUDE_OFFSET,
-                lng: latestPhoto.longitude as number,
-              }
-            : undefined
-        }
-      >
-        {validPhotos.map((p, idx) => (
-          <PhotoMarker
-            key={idx}
-            photoUrl={p.url!}
-            position={{ lat: p.latitude!, lng: p.longitude! }}
-            onClick={() => p.photoId && handlePhotoClick(p.photoId)}
-          />
-        ))}
-      </BackgroundMap>
-
-      <div className={classes.backButton}>
-        <BackButton onClick={handleBackClick} />
-      </div>
-      <div className={classes.panel}>
-        <div className={classes.headerRow}>
-          <div className={classes.header}>
-            <h1>
-              {travel.title.length > 10
-                ? travel.title.slice(0, 10) + '...'
-                : travel.title}
-            </h1>
-            <h2>{day}일차</h2>
-          </div>
-          <div className={classes.buttonGroup}>
-            <EditButton
-              onClick={() =>
-                navigate('/edit-travel', {
-                  viewTransition: true,
-                  state: {
-                    travel: { travelId: Number(travelId) },
-                    forward: true,
-                  },
-                })
-              }
-            />
-            <DeleteButton onClick={handleDeleteClick} />
-          </div>
+    <div className={classes.page}>
+      <header className={classes.appBar}>
+        <button
+          type="button"
+          className={classes.backButton}
+          onClick={handleBackClick}
+          aria-label="뒤로가기"
+        >
+          <ArrowBackIcon className={classes.backIcon} aria-hidden="true" />
+        </button>
+        <h1 className={classes.appBarTitle}>일차별 기록</h1>
+        <div className={classes.headerAction}>
+          <button
+            type="button"
+            className={classes.deleteButton}
+            onClick={() => setShowDeleteModal(true)}
+            aria-label="일차 삭제"
+          >
+            <TrashIcon className={classes.deleteIcon} aria-hidden="true" />
+          </button>
         </div>
+      </header>
 
-        <div className={classes.travelInformation}>
-          <div>{dayTravel.dayRegion}</div>
-          <div>{dayTravel.date}</div>
-          <h3>{day}일차 여행일기</h3>
-
-          <div className={classes.dayTravelRow}>
-            <div
-              className={`${classes.dailyCommentBox} ${dailyComment ? classes.hasComment : classes.noComment}`}
-              onClick={handleEditClick}
-            >
-              {dailyComment ? dailyComment : noComment}
+      <main className={classes.content}>
+        <section className={classes.dayHeading} aria-label="일차 정보">
+          <h2>
+            {dayTravel.dayNumber}일차 · {formatDateDot(dayTravel.date)}
+          </h2>
+          {dayTravel.dayRegion && (
+            <div className={classes.region}>
+              <LocationIcon className={classes.regionIcon} aria-hidden="true" />
+              <span>{formatCardRegion(dayTravel.dayRegion)}</span>
             </div>
+          )}
+        </section>
 
-            <div className={classes.dayTravelLocation}>
-              <h3>{dayTravel.dayRegion}</h3>
-            </div>
+        <section className={classes.diaryCard} aria-label="여행일기">
+          <div className={classes.diaryActions}>
+            {isEditingDiary ? (
+              <>
+                <button
+                  type="button"
+                  className={classes.cancelButton}
+                  onClick={handleDiaryCancelClick}
+                  disabled={diarySaving}
+                >
+                  취소
+                </button>
+                <button
+                  type="button"
+                  className={classes.saveButton}
+                  onClick={handleDiarySaveClick}
+                  disabled={diarySaving}
+                >
+                  {diarySaving ? '저장 중...' : '저장'}
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                className={classes.editButton}
+                onClick={handleDiaryEditClick}
+              >
+                {diaryContent ? '수정' : '작성'}
+              </button>
+            )}
+          </div>
+          {isEditingDiary ? (
+            <>
+              <span className={classes.quoteMark} aria-hidden="true">
+                “
+              </span>
+              <textarea
+                ref={diaryInputRef}
+                className={classes.diaryInput}
+                value={diaryDraft}
+                onChange={event => setDiaryDraft(event.target.value)}
+                placeholder="이날의 기록을 작성해 보세요."
+                rows={3}
+              />
+              {diaryError && <p className={classes.diaryError}>{diaryError}</p>}
+            </>
+          ) : (
+            <>
+              <span className={classes.quoteMark} aria-hidden="true">
+                “
+              </span>
+              {diaryContent ? (
+                <p className={classes.diaryText}>{diaryContent}</p>
+              ) : (
+                <p className={classes.emptyDiary}>아직 여행일기가 없습니다.</p>
+              )}
+            </>
+          )}
+        </section>
 
-            <div className={classes.dayTravelPhoto}>
-              {safePhotos.map((photo, index) => {
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                const currentPhotoId = photo.photoId ?? (photo as any).id;
-                return (
+        <section className={classes.timeline} aria-labelledby="timeline-title">
+          <h2 id="timeline-title" className={classes.timelineTitle}>
+            타임라인 사진
+          </h2>
+          {photos.length > 0 ? (
+            <div className={classes.photoGrid}>
+              {photos.map((photo, index) => {
+                const image = (
                   <img
-                    key={`${currentPhotoId}-${index}`}
                     src={photo.url}
-                    alt={`여행 사진 ${index + 1}`}
-                    onClick={() =>
-                      currentPhotoId && handlePhotoClick(currentPhotoId)
-                    }
-                    className={classes.clickablePhoto}
+                    alt={`${dayTravel.dayNumber}일차 사진 ${index + 1}`}
+                    loading="lazy"
+                    draggable={false}
                   />
+                );
+                const region = photo.region
+                  ? formatCardRegion(photo.region)
+                  : dayTravel.dayRegion
+                    ? formatCardRegion(dayTravel.dayRegion)
+                    : '지역 정보 없음';
+
+                return (
+                  <article
+                    className={classes.photoCard}
+                    key={photo.photoId ?? `${dayTravel.dayId}-${index}`}
+                  >
+                    {photo.photoId ? (
+                      <button
+                        type="button"
+                        className={classes.photoButton}
+                        onClick={() => handlePhotoClick(photo.photoId!)}
+                        aria-label={`${dayTravel.dayNumber}일차 사진 ${index + 1} 보기`}
+                      >
+                        {image}
+                      </button>
+                    ) : (
+                      <div className={classes.photoImage}>{image}</div>
+                    )}
+                    <div className={classes.photoCaption}>
+                      <span className={classes.timeIcon} aria-hidden="true" />
+                      <span className={classes.photoTime}>
+                        {formatPhotoTime(photo.takenAt)}
+                      </span>
+                      <span className={classes.photoRegion}>{region}</span>
+                    </div>
+                  </article>
                 );
               })}
             </div>
-          </div>
-        </div>
-      </div>
+          ) : (
+            <p className={classes.emptyPhotos}>등록된 사진이 없습니다.</p>
+          )}
+        </section>
+      </main>
+
       {showDeleteModal && (
         <DeleteConfirmModal
           message="해당 일차 여행을 정말로 삭제하시겠습니까?"
-          onCancel={handleCloseModal}
+          onCancel={() => setShowDeleteModal(false)}
           onConfirm={handleConfirmDelete}
         />
       )}
