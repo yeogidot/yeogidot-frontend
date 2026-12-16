@@ -9,7 +9,6 @@ import { travelService } from 'src/apis/services/travel';
 import { useEffect } from 'react';
 import useModal from '@hooks/useModal';
 import { snackbarManager } from '@components/Snackbar/manager';
-import StepProgress from 'src/domains/new/components/StepProgress/StepProgress';
 import type { DatedPhotoData } from 'src/domains/travel/types/photo.type';
 
 export default function SelectThumbnailPage() {
@@ -76,11 +75,6 @@ export default function SelectThumbnailPage() {
         </button>
         <h1 className={classes.headerText}>여행 추가</h1>
       </header>
-      <StepProgress
-        current={2}
-        total={2}
-        description="여행 목록에 표시할 대표 사진을 선택해 주세요."
-      />
       <ThumbnailPhotoGrid
         photos={travel.photos}
         thumbnailPhotoId={travel.thumbnailPhotoId}

@@ -17,7 +17,6 @@ import { useEditTravel } from 'src/domains/travel/hooks/travel';
 import { useEffect, useState } from 'react';
 import { dateCompare } from '@utils/date';
 import { base64ToFile, preparePhotoEncoder } from '@utils/photo';
-import StepProgress from 'src/domains/new/components/StepProgress/StepProgress';
 
 const checkFileExtension = (file: File, extensions: string[]) => {
   const fileExtension = file.name.split('.').pop()?.toLowerCase();
@@ -236,7 +235,6 @@ export default function EditTravelHome() {
         <p className={classes.loadingText}>여행 정보를 불러오는 중입니다...</p>
       ) : (
         <>
-          <StepProgress current={1} total={2} />
           <section className={classes.inputSection}>
             <h3 className={classes.inputHeader}>여행 이름</h3>
             <div className={classes.textInputWrapper}>
