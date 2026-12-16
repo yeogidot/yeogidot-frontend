@@ -14,7 +14,7 @@ export default function MapPhotoMarker({
   const selectedClass = selected ? classes.selected : '';
 
   return (
-    <div className={classes.marker}>
+    <div className={classes.marker} data-map-marker>
       <button
         type="button"
         className={`${classes.bubble} ${selectedClass}`.trim()}

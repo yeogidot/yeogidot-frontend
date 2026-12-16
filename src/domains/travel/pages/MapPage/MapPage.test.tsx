@@ -45,7 +45,12 @@ vi.mock('../../components/Map/MapPhotoMarker', () => ({
     onClick: () => void;
     selected: boolean;
   }) => (
-    <button type="button" aria-pressed={selected} onClick={onClick}>
+    <button
+      type="button"
+      data-map-marker
+      aria-pressed={selected}
+      onClick={onClick}
+    >
       Marker
     </button>
   ),
@@ -132,5 +137,28 @@ describe('MapPage initial photo information', () => {
     });
     await screen.getByRole('button', { name: 'Marker' }).click();
     await expect.element(screen.getByText('부산 광안리')).toBeInTheDocument();
+  });
+
+  it('hides the bottom banner when focus leaves the marker', async () => {
+    const screen = await render(
+      <MemoryRouter>
+        <MapPage />
+      </MemoryRouter>
+    );
+
+    const marker = screen.getByRole('button', { name: 'Marker' });
+    await expect.element(marker).toBeInTheDocument();
+    await marker.click();
+    await expect
+      .element(screen.getByRole('button', { name: '사진 보기' }))
+      .toBeInTheDocument();
+
+    // 마커와 배너 바깥(앱바)을 누르면 focus out 되어 배너가 사라진다
+    await screen.getByRole('heading', { name: '지도' }).click();
+
+    await expect
+      .element(screen.getByRole('button', { name: '사진 보기' }))
+      .not.toBeInTheDocument();
+    await expect.element(marker).toHaveAttribute('aria-pressed', 'false');
   });
 });
