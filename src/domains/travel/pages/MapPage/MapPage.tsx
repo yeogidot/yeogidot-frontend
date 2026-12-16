@@ -72,6 +72,22 @@ export default function MapPage() {
     fetchPhotos();
   }, []);
 
+  // 마커와 배너 바깥을 누르면 선택(focus)이 해제되어 하단 배너도 함께 사라진다
+  useEffect(() => {
+    if (selectedPhotoId === null) return;
+
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('[data-map-marker], [data-selected-photo-card]')) {
+        return;
+      }
+      setSelectedPhotoId(null);
+    };
+
+    document.addEventListener('pointerdown', handlePointerDown);
+    return () => document.removeEventListener('pointerdown', handlePointerDown);
+  }, [selectedPhotoId]);
+
   useEffect(() => {
     if (!mapBounds) return;
 
@@ -158,7 +174,7 @@ export default function MapPage() {
       </div>
 
       {selectedPhoto && (
-        <div className={classes.selectedCard}>
+        <div className={classes.selectedCard} data-selected-photo-card>
           <SelectedPhotoCard
             thumbnailUrl={selectedPhoto.thumbnailUrl}
             takenAt={selectedPhotoInfo?.takenAt ?? null}
