@@ -113,24 +113,22 @@
   color: #2563eb;
 }
 
-.diaryCard {
+.diarySection {
   display: flex;
   flex-direction: column;
-  gap: 10px;
   width: 100%;
-  min-height: 200px;
-  padding: 16px;
-  box-sizing: border-box;
-  border-radius: 12px;
-  background: #fff;
-  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.05);
 }
 
 .diaryActions {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 1;
   display: flex;
-  justify-content: flex-end;
   gap: 4px;
-  width: 100%;
+  padding-left: 6px;
+  border-radius: 8px;
+  background: #f8f9ff;
 }
 
 .editButton {
@@ -138,42 +136,56 @@
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: #2563eb;
+  color: #596579;
   font: inherit;
-  font-size: 16px;
-  line-height: 24px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
   cursor: pointer;
 }
 
-.quoteMark {
-  height: 34px;
-  color: rgba(37, 99, 235, 0.4);
-  font-size: 36px;
-  font-weight: 600;
-  line-height: 34px;
+.diaryBody {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 90px;
+  border-left: 1.5px solid rgba(147, 197, 253, 0.8);
+  padding-left: 16px;
+  box-sizing: border-box;
+}
+
+.diaryContent {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding-right: 44px;
 }
 
 .diaryText {
   margin: 0;
-  color: #121c2a;
+  color: #182230;
   font-size: 18px;
   font-weight: 400;
-  line-height: 1.65;
+  line-height: 30px;
+  word-break: keep-all;
   overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 
 .diaryInput {
   width: 100%;
-  min-height: 88px;
-  padding: 0;
+  min-height: 90px;
+  padding: 0 44px 0 0;
   border: 0;
   box-sizing: border-box;
   background: transparent;
-  color: #121c2a;
+  color: #182230;
   font: inherit;
   font-size: 18px;
   font-weight: 400;
-  line-height: 1.65;
+  line-height: 30px;
+  word-break: keep-all;
   overflow-wrap: anywhere;
   resize: none;
 }
@@ -200,8 +212,8 @@
   background: transparent;
   color: #737686;
   font: inherit;
-  font-size: 16px;
-  line-height: 24px;
+  font-size: 13px;
+  line-height: 20px;
   cursor: pointer;
 }
 
@@ -212,9 +224,9 @@
   background: transparent;
   color: #2563eb;
   font: inherit;
-  font-size: 16px;
+  font-size: 13px;
   font-weight: 500;
-  line-height: 24px;
+  line-height: 20px;
   cursor: pointer;
 }
 
@@ -225,9 +237,9 @@
 
 .emptyDiary {
   margin: 0;
-  color: #737686;
-  font-size: 16px;
-  line-height: 24px;
+  color: #596579;
+  font-size: 18px;
+  line-height: 30px;
 }
 
 .timeline {
@@ -253,6 +265,7 @@
 .photoCard {
   min-width: 0;
   overflow: hidden;
+  border: 1px solid #f3f4f6;
   border-radius: 12px;
   background: #fff;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
@@ -262,7 +275,7 @@
 .photoImage {
   display: block;
   width: 100%;
-  height: 173px;
+  aspect-ratio: 1 / 1;
   padding: 0;
   overflow: hidden;
   border: 0;
@@ -282,60 +295,6 @@
   object-fit: cover;
 }
 
-.photoCaption {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-  padding: 10px;
-  box-sizing: border-box;
-  color: #121c2a;
-  font-size: 16px;
-  line-height: 24px;
-}
-
-.timeIcon {
-  position: relative;
-  width: 12px;
-  height: 12px;
-  flex: 0 0 auto;
-  border: 1.3px solid #737686;
-  border-radius: 50%;
-}
-
-.timeIcon::before,
-.timeIcon::after {
-  position: absolute;
-  content: '';
-  left: 50%;
-  top: 50%;
-  width: 1px;
-  background: #737686;
-  transform-origin: top;
-}
-
-.timeIcon::before {
-  height: 3px;
-}
-
-.timeIcon::after {
-  height: 2.5px;
-  transform: rotate(125deg);
-}
-
-.photoTime {
-  flex: 0 0 auto;
-  white-space: nowrap;
-}
-
-.photoRegion {
-  min-width: 0;
-  overflow: hidden;
-  color: #434655;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .emptyPhotos,
 .state {
   margin: 0;
@@ -349,10 +308,3 @@
   text-align: center;
 }
 
-@media (max-width: 359px) {
-  .photoCaption {
-    gap: 3px;
-    padding-inline: 7px;
-    font-size: 14px;
-  }
-}
