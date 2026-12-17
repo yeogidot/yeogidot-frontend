@@ -11,20 +11,6 @@ import { formatDateDot } from '@utils/date';
 import { formatCardRegion } from '@utils/region';
 import classes from './DayTravelPage.module.css';
 
-const formatPhotoTime = (takenAt?: string | null) => {
-  if (!takenAt) return '--:--';
-
-  const date = new Date(takenAt);
-  if (Number.isNaN(date.getTime())) return '--:--';
-
-  return new Intl.DateTimeFormat('ko-KR', {
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-    timeZone: 'Asia/Seoul',
-  }).format(date);
-};
-
 export default function DayTravelPage() {
   const navigate = useNavigate();
   const { travelId, day } = useParams<{ travelId: string; day: string }>();
@@ -193,64 +179,60 @@ export default function DayTravelPage() {
           )}
         </section>
 
-        <section className={classes.diaryCard} aria-label="여행일기">
-          <div className={classes.diaryActions}>
-            {isEditingDiary ? (
-              <>
+        <section className={classes.diarySection} aria-label="여행일기">
+          <div className={classes.diaryBody}>
+            <div className={classes.diaryActions}>
+              {isEditingDiary ? (
+                <>
+                  <button
+                    type="button"
+                    className={classes.cancelButton}
+                    onClick={handleDiaryCancelClick}
+                    disabled={diarySaving}
+                  >
+                    취소
+                  </button>
+                  <button
+                    type="button"
+                    className={classes.saveButton}
+                    onClick={handleDiarySaveClick}
+                    disabled={diarySaving}
+                  >
+                    {diarySaving ? '저장 중...' : '저장'}
+                  </button>
+                </>
+              ) : (
                 <button
                   type="button"
-                  className={classes.cancelButton}
-                  onClick={handleDiaryCancelClick}
-                  disabled={diarySaving}
+                  className={classes.editButton}
+                  onClick={handleDiaryEditClick}
                 >
-                  취소
+                  {diaryContent ? '수정' : '작성'}
                 </button>
-                <button
-                  type="button"
-                  className={classes.saveButton}
-                  onClick={handleDiarySaveClick}
-                  disabled={diarySaving}
-                >
-                  {diarySaving ? '저장 중...' : '저장'}
-                </button>
-              </>
-            ) : (
-              <button
-                type="button"
-                className={classes.editButton}
-                onClick={handleDiaryEditClick}
-              >
-                {diaryContent ? '수정' : '작성'}
-              </button>
-            )}
-          </div>
-          {isEditingDiary ? (
-            <>
-              <span className={classes.quoteMark} aria-hidden="true">
-                “
-              </span>
-              <textarea
-                ref={diaryInputRef}
-                className={classes.diaryInput}
-                value={diaryDraft}
-                onChange={event => setDiaryDraft(event.target.value)}
-                placeholder="이날의 기록을 작성해 보세요."
-                rows={3}
-              />
-              {diaryError && <p className={classes.diaryError}>{diaryError}</p>}
-            </>
-          ) : (
-            <>
-              <span className={classes.quoteMark} aria-hidden="true">
-                “
-              </span>
-              {diaryContent ? (
+              )}
+            </div>
+            <div className={classes.diaryContent}>
+              {isEditingDiary ? (
+                <>
+                  <textarea
+                    ref={diaryInputRef}
+                    className={classes.diaryInput}
+                    value={diaryDraft}
+                    onChange={event => setDiaryDraft(event.target.value)}
+                    placeholder="이날의 기록을 작성해 보세요."
+                    rows={3}
+                  />
+                  {diaryError && (
+                    <p className={classes.diaryError}>{diaryError}</p>
+                  )}
+                </>
+              ) : diaryContent ? (
                 <p className={classes.diaryText}>{diaryContent}</p>
               ) : (
                 <p className={classes.emptyDiary}>아직 여행일기가 없습니다.</p>
               )}
-            </>
-          )}
+            </div>
+          </div>
         </section>
 
         <section className={classes.timeline} aria-labelledby="timeline-title">
@@ -268,11 +250,6 @@ export default function DayTravelPage() {
                     draggable={false}
                   />
                 );
-                const region = photo.region
-                  ? formatCardRegion(photo.region)
-                  : dayTravel.dayRegion
-                    ? formatCardRegion(dayTravel.dayRegion)
-                    : '지역 정보 없음';
 
                 return (
                   <article
@@ -291,13 +268,6 @@ export default function DayTravelPage() {
                     ) : (
                       <div className={classes.photoImage}>{image}</div>
                     )}
-                    <div className={classes.photoCaption}>
-                      <span className={classes.timeIcon} aria-hidden="true" />
-                      <span className={classes.photoTime}>
-                        {formatPhotoTime(photo.takenAt)}
-                      </span>
-                      <span className={classes.photoRegion}>{region}</span>
-                    </div>
                   </article>
                 );
               })}
