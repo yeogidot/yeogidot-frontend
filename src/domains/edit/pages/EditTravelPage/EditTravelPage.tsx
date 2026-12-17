@@ -20,6 +20,7 @@ const convertTravelToTravelInfo = (travel: FullTravel) => {
         return {
           id: photoId as number,
           date: takenAt ?? null,
+          originalDate: takenAt ?? null,
           GPSCoordinates:
             latitude && longitude
               ? {
