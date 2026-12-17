@@ -1,30 +1,86 @@
-import { useEffect, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import classes from './TravelPhotoComment.module.css';
-import BackButton from '@components/Buttons/BackButton/GrayBackButton/GrayBackButton';
-import DeleteButton from '@components/Buttons/DeleteButton/DeleteButton';
-import DeleteConfirmModal from '@components/Modal/DeleteConfirmModal.tsx';
-import Button from '@components/Buttons/Button/Button';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { FocusEvent, FormEvent } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import ArrowBackIcon from '@assets/icons/arrow-back.svg?react';
+import LocationIcon from '@assets/icons/location-on.svg?react';
+import SendIcon from '@assets/icons/send-rounded.svg?react';
+import TrashIcon from '@assets/icons/trash-outline.svg?react';
+import DeleteConfirmModal from '@components/Modal/DeleteConfirmModal';
+import ErrorPage from '@components/ErrorPage/ErrorPage';
 import FullPhotoLayout from '../../components/FullPhotoLayout/FullPhotoLayout';
 import type { DatedPhotoData, FullPhoto } from '../../types/photo.type';
+import { authService } from 'src/apis/services/auth';
 import { photoService } from 'src/apis/services/photo';
 import { travelService } from 'src/apis/services/travel';
 import { useApi } from 'src/hooks/api';
-import ErrorPage from '@components/ErrorPage/ErrorPage.tsx';
 import useModal from '@hooks/useModal';
+import classes from './TravelPhotoComment.module.css';
+
+const avatarColors = ['#ffd8e4', '#d7e7ff', '#dff3e4', '#ffe9cc'];
+const neutralAvatarColor = '#e8eaf0';
+
+const getAvatarColor = (writerId: number | undefined) =>
+  writerId === undefined
+    ? neutralAvatarColor
+    : avatarColors[Math.abs(writerId) % avatarColors.length];
+
+const getDateTimeParts = (value?: string | null) => {
+  if (!value) return null;
+
+  const hasTimezone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(value);
+  if (hasTimezone) {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return null;
+
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Seoul',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).formatToParts(date);
+    const values = Object.fromEntries(
+      parts.map(part => [part.type, part.value])
+    );
+    return {
+      date: `${values.year}.${values.month}.${values.day}`,
+      time: `${values.hour}:${values.minute}`,
+    };
+  }
+
+  const [date, time] = value.split('T');
+  const [year, month, day] = (date ?? '').split('-');
+  if (!year || !month || !day) return null;
+
+  return {
+    date: `${year}.${month}.${day}`,
+    time: time?.slice(0, 5) ?? '',
+  };
+};
+
+const formatPhotoDateTime = (value?: string | null) => {
+  const parts = getDateTimeParts(value);
+  if (!parts) return '';
+  return parts.time ? `${parts.date} ${parts.time}` : parts.date;
+};
 
 export default function TravelPhotoComment() {
   const { travelId, photoId } = useParams<{
     travelId: string;
     photoId: string;
   }>();
+  const navigate = useNavigate();
+  const commentInputRef = useRef<HTMLInputElement>(null);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [isFullPhoto, setIsFullPhoto] = useState(false);
   const [commentText, setCommentText] = useState('');
-  const [isEditing, setIsEditing] = useState(false);
-  const [currentCommentId, setCurrentCommentId] = useState<number | null>(null);
-
-  const navigate = useNavigate();
+  const [editingCommentId, setEditingCommentId] = useState<number | null>(null);
+  const [commentToDelete, setCommentToDelete] = useState<number | null>(null);
+  const [currentUserId, setCurrentUserId] = useState<number | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isInitialLoading, setIsInitialLoading] = useState(true);
   const { openModal, modalElement } = useModal();
 
   const {
@@ -35,161 +91,169 @@ export default function TravelPhotoComment() {
     request: fetchTravel,
   } = useApi(travelService.getTravel);
 
-  const {
-    status: writeStatus,
-    request: writeComment,
-    reset: resetWrite,
-  } = useApi(photoService.writePhotoComment);
-
-  const {
-    status: updateStatus,
-    request: updateComment,
-    reset: resetUpdate,
-  } = useApi(photoService.updatePhotoComment);
-
-  const { request: deletePhoto } = useApi(photoService.deletePhoto);
-
-  useEffect(() => {
-    if (writeStatus === 201) {
-      const token = localStorage.getItem('accessToken');
-      if (travelId && token) {
-        fetchTravel(Number(travelId), token);
-      }
-      openModal({
-        title: '코멘트 저장 성공',
-        message: '코멘트가 성공적으로 저장되었습니다.',
-      });
-      resetWrite();
-    } else if (writeStatus !== null) {
-      openModal({
-        title: '코멘트 저장 실패',
-        message: '코멘트 저장 중 오류가 발생했습니다.',
-      });
-      resetWrite();
-    }
-  }, [writeStatus, travelId, fetchTravel, openModal, resetWrite]);
-
-  useEffect(() => {
-    if (updateStatus === 200) {
-      const token = localStorage.getItem('accessToken');
-      if (travelId && token) {
-        fetchTravel(Number(travelId), token);
-      }
-      openModal({
-        title: '코멘트 수정 성공',
-        message: '코멘트가 성공적으로 저장되었습니다.',
-      });
-      resetUpdate();
-    } else if (updateStatus !== null) {
-      openModal({
-        title: '코멘트 수정 실패',
-        message: '코멘트 수정 중 오류가 발생했습니다.',
-      });
-      resetUpdate();
-    }
-  }, [updateStatus, travelId, fetchTravel, openModal, resetUpdate]);
-
   useEffect(() => {
     const token = localStorage.getItem('accessToken');
-    if (travelId && token) {
-      fetchTravel(Number(travelId), token);
+    if (!token) {
+      navigate('/login', { state: { forward: true }, viewTransition: true });
+      return;
     }
-  }, [travelId, fetchTravel]);
 
-  // Find the photo and its latest comment
-  let photo: FullPhoto | undefined;
-  if (travel && photoId) {
-    const allPhotos = travel.days.flatMap(day => day.photos as FullPhoto[]);
-    photo = allPhotos.find(p => p.photoId === Number(photoId));
-  }
-
-  useEffect(() => {
-    if (photo?.comments && photo.comments.length > 0) {
-      // Find comment with highest commentId
-      const latestComment = [...photo.comments].sort(
-        (a, b) => b.commentId - a.commentId
-      )[0];
-      setCommentText(latestComment.content);
-      setIsEditing(true);
-      setCurrentCommentId(latestComment.commentId);
+    if (travelId) {
+      setIsInitialLoading(true);
+      void fetchTravel(Number(travelId), token).finally(() => {
+        setIsInitialLoading(false);
+      });
     } else {
-      setCommentText('');
-      setIsEditing(false);
-      setCurrentCommentId(null);
+      setIsInitialLoading(false);
     }
-  }, [photo]);
 
-  const formatDate = (dateString?: string | null): string => {
-    if (!dateString) return '';
-    return dateString.split('T')[0];
-  };
+    authService
+      .getMe(token)
+      .then(response => setCurrentUserId(response.data?.userId ?? null))
+      .catch(error => {
+        console.error('Failed to fetch current user:', error);
+      });
+  }, [travelId, fetchTravel, navigate]);
+
+  const photo = useMemo<Partial<FullPhoto> | undefined>(() => {
+    if (!travel || !photoId) return undefined;
+    return travel.days
+      .flatMap(day => day.photos ?? [])
+      .find(item => item.photoId === Number(photoId));
+  }, [travel, photoId]);
+
+  const comments = useMemo(
+    () =>
+      [...(photo?.comments ?? [])].sort(
+        (first, second) =>
+          new Date(first.createdAt).getTime() -
+          new Date(second.createdAt).getTime()
+      ),
+    [photo?.comments]
+  );
 
   const handleBackClick = () => navigate(-1);
-  const handleDeleteClick = () => setShowDeleteModal(true);
-  const handleCloseModal = () => setShowDeleteModal(false);
 
-  const handleConfirmDelete = async () => {
-    const token = localStorage.getItem('accessToken');
-    if (token && photoId) {
-      await deletePhoto(Number(photoId), token);
-      navigate(-1);
-    }
-    setShowDeleteModal(false);
-  };
-
-  const handleFinishClick = async () => {
+  const handleDeletePhoto = async () => {
     const token = localStorage.getItem('accessToken');
     if (!token || !photoId) return;
 
-    const content = commentText.trim();
-    if (!content) return;
-
     try {
-      if (isEditing && currentCommentId) {
-        await updateComment(Number(photoId), content, token);
-      } else {
-        await writeComment(Number(photoId), content, token);
-      }
+      await photoService.deletePhoto(Number(photoId), token);
+      setShowDeleteModal(false);
+      navigate(-1);
     } catch (error) {
-      console.error('코멘트 저장 실패:', error);
+      console.error('Failed to delete photo:', error);
+      setShowDeleteModal(false);
       openModal({
-        title: '코멘트 저장 실패',
-        message: '코멘트 저장 중 오류가 발생했습니다.',
+        title: '사진 삭제 실패',
+        message: '사진을 삭제하지 못했습니다. 다시 시도해주세요.',
       });
     }
   };
 
-  const handlePhotoClick = () => {
-    setIsFullPhoto(true);
+  const handleEditComment = (commentId: number, content: string) => {
+    setEditingCommentId(commentId);
+    setCommentText(content);
+    requestAnimationFrame(() => commentInputRef.current?.focus());
   };
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    setCommentText(e.target.value);
-    // Auto-resize
-    e.target.style.height = 'auto';
-    e.target.style.height = `${e.target.scrollHeight}px`;
+  const handleCancelEdit = () => {
+    setEditingCommentId(null);
+    setCommentText('');
   };
 
-  useEffect(() => {
-    const textarea = document.querySelector(
-      `.${classes.textAreaWrapper}`
-    ) as HTMLTextAreaElement;
-    if (textarea) {
-      textarea.style.height = 'auto';
-      textarea.style.height = `${textarea.scrollHeight}px`;
+  const handleComposerBlur = (event: FocusEvent<HTMLFormElement>) => {
+    if (editingCommentId === null) return;
+
+    const nextFocused = event.relatedTarget;
+    if (
+      nextFocused instanceof Node &&
+      event.currentTarget.contains(nextFocused)
+    ) {
+      return;
     }
-  }, [commentText]);
 
-  if (travelError)
+    handleCancelEdit();
+  };
+
+  const handleDeleteComment = async () => {
+    const token = localStorage.getItem('accessToken');
+    if (!token || !photoId || commentToDelete === null) return;
+
+    try {
+      await photoService.deletePhotoComment(
+        Number(photoId),
+        commentToDelete,
+        token
+      );
+      if (editingCommentId === commentToDelete) {
+        handleCancelEdit();
+      }
+      setCommentToDelete(null);
+      if (travelId) {
+        await fetchTravel(Number(travelId), token);
+      }
+    } catch (error) {
+      console.error('Failed to delete photo comment:', error);
+      setCommentToDelete(null);
+      openModal({
+        title: '코멘트 삭제 실패',
+        message: '코멘트를 삭제하지 못했습니다. 다시 시도해주세요.',
+      });
+    }
+  };
+
+  const handleSubmitComment = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const token = localStorage.getItem('accessToken');
+    const content = commentText.trim();
+    if (!token || !travelId || !photoId || !content || isSubmitting) return;
+
+    setIsSubmitting(true);
+    try {
+      if (editingCommentId !== null) {
+        await photoService.updatePhotoComment(
+          Number(photoId),
+          editingCommentId,
+          content,
+          token
+        );
+      } else {
+        await photoService.writePhotoComment(Number(photoId), content, token);
+      }
+
+      setCommentText('');
+      setEditingCommentId(null);
+      await fetchTravel(Number(travelId), token);
+    } catch (error) {
+      console.error('Failed to save photo comment:', error);
+      openModal({
+        title: '코멘트 저장 실패',
+        message: '코멘트를 저장하지 못했습니다. 다시 시도해주세요.',
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  if (travelError) {
     return <ErrorPage status={travelStatus} message={travelError} />;
-  if (travelLoading) return <div>Loading...</div>;
-  if (!photo) {
-    return <div>사진 없음</div>;
   }
+  if ((isInitialLoading || travelLoading) && !travel) {
+    return <div className={classes.state}>불러오는 중...</div>;
+  }
+  if (!travel) {
+    return <div className={classes.state}>여행 데이터를 찾을 수 없습니다.</div>;
+  }
+  if (!photo) {
+    return <div className={classes.state}>사진을 찾을 수 없습니다.</div>;
+  }
+
   const datedPhotoData: DatedPhotoData = {
     id: photo.photoId ?? Number(photoId),
-    url: photo.url || '',
-    date: photo.createdDate || new Date().toISOString(),
+    url: photo.url ?? '',
+    date: photo.createdDate ?? null,
     file: new File([], photo.originalName ?? 'photo'),
     isThumbnail: false,
   };
@@ -198,8 +262,15 @@ export default function TravelPhotoComment() {
     return (
       <>
         <FullPhotoLayout photo={datedPhotoData}>
-          <div className={classes.backButtonWrapper} style={{ zIndex: 10 }}>
-            <BackButton onClick={() => setIsFullPhoto(false)} />
+          <div className={classes.fullPhotoBack}>
+            <button
+              type="button"
+              className={classes.backButton}
+              onClick={() => setIsFullPhoto(false)}
+              aria-label="사진 기록으로 돌아가기"
+            >
+              <ArrowBackIcon aria-hidden="true" />
+            </button>
           </div>
         </FullPhotoLayout>
         {modalElement}
@@ -207,62 +278,194 @@ export default function TravelPhotoComment() {
     );
   }
 
+  const location = photo.region
+    ? photo.region
+    : typeof photo.latitude === 'number' && typeof photo.longitude === 'number'
+      ? `${photo.latitude}, ${photo.longitude}`
+      : '';
+
   return (
-    <div className={classes.container}>
-      <div className={classes.topPanel}>
-        <div className={classes.dayTravelPhoto}>
-          <img
-            src={photo.url}
-            alt={`여행 사진 ${photoId}`}
-            onClick={handlePhotoClick}
-            style={{ cursor: 'pointer' }}
-          />
+    <div className={classes.page}>
+      <header className={classes.header}>
+        <div className={classes.headerLeft}>
+          <button
+            type="button"
+            className={classes.backButton}
+            onClick={handleBackClick}
+            aria-label="뒤로가기"
+          >
+            <ArrowBackIcon aria-hidden="true" />
+          </button>
+          <h1>사진 기록</h1>
         </div>
+        <button
+          type="button"
+          className={classes.deletePhotoButton}
+          onClick={() => setShowDeleteModal(true)}
+          aria-label="사진 삭제"
+        >
+          <TrashIcon aria-hidden="true" />
+        </button>
+      </header>
 
-        <div className={classes.backButtonWrapper}>
-          <BackButton onClick={handleBackClick} />
-        </div>
-      </div>
-
-      <div className={classes.bottomPanel}>
-        <div className={classes.headerRow}>
-          <h1>코멘트</h1>
-          <div className={classes.deleteButtonWrapper}>
-            <DeleteButton onClick={handleDeleteClick} />
+      <main className={classes.content}>
+        <section className={classes.photoSection} aria-label="사진">
+          <div className={classes.photoFrame}>
+            <img
+              src={photo.url}
+              alt="여행 사진"
+              className={classes.photo}
+              onClick={() => setIsFullPhoto(true)}
+            />
+            <div className={classes.photoGradient} aria-hidden="true" />
+            <button
+              type="button"
+              className={classes.fullscreenButton}
+              onClick={() => setIsFullPhoto(true)}
+            >
+              전체화면 보기
+            </button>
           </div>
-        </div>
+          <div className={classes.photoMetadata}>
+            <div className={classes.metadataItem}>
+              <span className={classes.clockIcon} aria-hidden="true" />
+              <time dateTime={photo.takenAt ?? undefined}>
+                {formatPhotoDateTime(photo.takenAt)}
+              </time>
+            </div>
+            {location && (
+              <>
+                <span className={classes.metadataDivider} aria-hidden="true">
+                  ·
+                </span>
+                <div className={classes.metadataItem}>
+                  <LocationIcon
+                    className={classes.locationIcon}
+                    aria-hidden="true"
+                  />
+                  <span>{location}</span>
+                </div>
+              </>
+            )}
+          </div>
+        </section>
 
-        <div className={classes.photoInformation}>
-          <a>{formatDate(photo.takenAt)}</a>
-          <br />
-          {photo.region
-            ? photo.region
-            : photo.latitude && photo.longitude
-              ? `${photo.latitude}, ${photo.longitude}`
-              : ''}
-        </div>
+        <section
+          className={classes.commentSection}
+          aria-labelledby="comments-title"
+        >
+          <h2 className={classes.commentsTitle} id="comments-title">
+            코멘트 {comments.length}
+          </h2>
 
-        <div className={classes.textAreaContainer}>
-          <textarea
-            className={classes.textAreaWrapper}
-            value={commentText}
-            onChange={handleInputChange}
-            placeholder="코멘트를 입력하세요."
-          />
-        </div>
+          {comments.length > 0 ? (
+            <ul className={classes.commentList}>
+              {comments.map(comment => {
+                const nickname = comment.nickname?.trim() || '사용자';
+                const isOwnComment =
+                  currentUserId !== null && comment.writerId === currentUserId;
 
-        <div className={classes.finishButton}>
-          <Button onClick={handleFinishClick}>
-            {isEditing ? '수정' : '작성'}
-          </Button>
-        </div>
-      </div>
+                return (
+                  <li className={classes.commentCard} key={comment.commentId}>
+                    <div
+                      className={classes.avatar}
+                      style={{
+                        backgroundColor: getAvatarColor(comment.writerId),
+                      }}
+                      data-testid="comment-avatar"
+                      aria-hidden="true"
+                    >
+                      {nickname.slice(0, 1)}
+                    </div>
+                    <div className={classes.commentBody}>
+                      <div className={classes.commentMeta}>
+                        <span className={classes.nickname}>{nickname}</span>
+                        {isOwnComment && (
+                          <div className={classes.commentActions}>
+                            <button
+                              type="button"
+                              className={classes.editCommentButton}
+                              onClick={() =>
+                                handleEditComment(
+                                  comment.commentId,
+                                  comment.content
+                                )
+                              }
+                            >
+                              수정
+                            </button>
+                            <button
+                              type="button"
+                              className={classes.deleteCommentButton}
+                              onClick={() =>
+                                setCommentToDelete(comment.commentId)
+                              }
+                            >
+                              삭제
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                      <p className={classes.commentContent}>
+                        {comment.content}
+                      </p>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className={classes.emptyComments}>아직 코멘트가 없습니다.</p>
+          )}
+        </section>
+      </main>
+
+      <form
+        className={classes.commentComposer}
+        onBlur={handleComposerBlur}
+        onSubmit={handleSubmitComment}
+      >
+        <input
+          ref={commentInputRef}
+          className={classes.commentInput}
+          type="text"
+          value={commentText}
+          onChange={event => setCommentText(event.target.value)}
+          placeholder={
+            editingCommentId === null
+              ? '코멘트를 입력하세요'
+              : '코멘트를 수정하세요'
+          }
+          aria-label="코멘트 입력"
+        />
+        <button
+          type="submit"
+          className={classes.sendButton}
+          disabled={isSubmitting || !commentText.trim()}
+          aria-label={
+            editingCommentId === null ? '코멘트 전송' : '수정 내용 저장'
+          }
+        >
+          {isSubmitting ? (
+            <span className={classes.savingDot} />
+          ) : (
+            <SendIcon aria-hidden="true" />
+          )}
+        </button>
+      </form>
 
       {showDeleteModal && (
         <DeleteConfirmModal
           message="사진과 코멘트를 정말로 삭제하시겠습니까?"
-          onCancel={handleCloseModal}
-          onConfirm={handleConfirmDelete}
+          onCancel={() => setShowDeleteModal(false)}
+          onConfirm={handleDeletePhoto}
+        />
+      )}
+      {commentToDelete !== null && (
+        <DeleteConfirmModal
+          message="코멘트를 정말로 삭제하시겠습니까?"
+          onCancel={() => setCommentToDelete(null)}
+          onConfirm={handleDeleteComment}
         />
       )}
       {modalElement}

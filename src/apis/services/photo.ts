@@ -55,18 +55,35 @@ export const photoService = {
       deletedPhotoId: number;
     }>(`/api/photos/${id}`, token);
   },
-  writePhotoComment: (photoId: number, content: string, token: string) => {
-    return http.post(`/api/photos/${photoId}/comments`, { content }, token);
-  },
-  updatePhotoComment: (photoId: number, content: string, token: string) => {
-    return http.put<{ content: string }>(
+  writePhotoComment: (
+    photoId: number,
+    content: string,
+    token: string,
+    shareToken?: string
+  ) => {
+    return http.post<{ commentId: number; cmentId: number; message: string }>(
       `/api/photos/${photoId}/comments`,
+      { content, ...(shareToken ? { shareToken } : {}) },
+      token
+    );
+  },
+  updatePhotoComment: (
+    photoId: number,
+    commentId: number,
+    content: string,
+    token: string
+  ) => {
+    return http.put<{ content: string }>(
+      `/api/photos/${photoId}/comments/${commentId}`,
       { content },
       token
     );
   },
-  deletePhotoComment: (photoId: number, token: string) => {
-    return http.delete(`/api/photos/${photoId}/comments`, token);
+  deletePhotoComment: (photoId: number, commentId: number, token: string) => {
+    return http.delete<void>(
+      `/api/photos/${photoId}/comments/${commentId}`,
+      token
+    );
   },
   updatePhotoInfo: (
     photoId: number,
