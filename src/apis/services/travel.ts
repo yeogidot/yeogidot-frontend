@@ -45,25 +45,22 @@ export const travelService = {
     if (travel.thumbnailPhotoId === null) {
       throw new Error('대표 이미지 정보가 없습니다.');
     }
-    const uploadedData = await photoService.uploadPhoto(
+    const uploadedPhotos = await photoService.uploadPhotos(
       travel.photos.map(({ file }) => file),
       metadataArray,
       token
     );
-    if (uploadedData.data === undefined) {
-      throw new Error('업로드한 사진 데이터를 불러올 수 없습니다.');
-    }
     const localRepresentativePhoto = travel.photos.find(
       photo => photo.id === travel.thumbnailPhotoId
     );
-    const uploadedRepresentativePhoto = uploadedData.data.uploadedPhotos.find(
+    const uploadedRepresentativePhoto = uploadedPhotos.find(
       photo => photo.originalName === localRepresentativePhoto?.file.name
     );
 
     if (uploadedRepresentativePhoto === undefined) {
       throw new Error('업로드 된 대표 이미지를 알 수 없습니다.');
     }
-    const photoIdArray = uploadedData.data.uploadedPhotos.map(({ id }) => id);
+    const photoIdArray = uploadedPhotos.map(({ id }) => id);
     return http.post<number>(
       `/api/travels`,
       {
@@ -121,18 +118,15 @@ export const travelService = {
     if (travel.thumbnailPhotoId === null) {
       throw new Error('대표 이미지 정보가 없습니다.');
     }
-    const uploadedData = await photoService.uploadPhoto(
+    const uploadedPhotos = await photoService.uploadPhotos(
       newPhotos.map(({ file }) => file),
       metadataArray,
       token
     );
-    if (uploadedData.data === undefined) {
-      throw new Error('업로드한 사진 데이터를 불러올 수 없습니다.');
-    }
     const localRepresentativePhoto = travel.photos.find(
       photo => photo.id === travel.thumbnailPhotoId
     );
-    const uploadedRepresentativePhoto = uploadedData.data.uploadedPhotos.find(
+    const uploadedRepresentativePhoto = uploadedPhotos.find(
       photo =>
         photo.takenAt === localRepresentativePhoto?.date &&
         photo.originalName === localRepresentativePhoto?.file.name
@@ -148,7 +142,7 @@ export const travelService = {
     }
     const photoIdArray = [
       ...oldPhotos.map(({ id }) => id),
-      ...uploadedData.data.uploadedPhotos.map(({ id }) => id),
+      ...uploadedPhotos.map(({ id }) => id),
     ];
     return http.patch<{ status: number; message: string }>(
       `/api/travels/${travelId}`,
