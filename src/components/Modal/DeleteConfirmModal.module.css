@@ -1,38 +1,59 @@
 .modalOverlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.35);
+  background: rgba(18, 28, 42, 0.45);
   display: flex;
   justify-content: center;
   align-items: center;
   z-index: 1000;
+  animation: 0.2s ease-out 0s alternate fade-in;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 .deleteModal {
-  width: 315px;
-  height: 165px;
-  border-radius: 5px;
+  width: min(320px, calc(100vw - 48px));
+  border-radius: 12px;
   background: #ffffff;
-  padding: 24px 20px 16px;
+  padding: 24px;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 12px 32px -4px rgba(0, 34, 68, 0.18);
+  gap: 16px;
+  animation: 0.2s ease-out 0s pop-in;
 }
 
 .modalMessage {
   margin: 0;
-  font-weight: 700;
+  font-weight: 400;
   font-size: 16px;
-  line-height: 1.2;
+  line-height: 24px;
   letter-spacing: 0;
-  text-align: center;
+  color: #434655;
+  text-align: left;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  flex: 1;
   gap: 4px;
+  word-break: keep-all;
+  overflow-wrap: break-word;
 }
 
 .modalMessage > div {
@@ -41,28 +62,34 @@
 
 .modalButtonGroup {
   display: flex;
-  justify-content: flex-end;
   gap: 8px;
 }
 
 .cancelButton,
 .confirmDeleteButton {
-  min-width: 59px;
-  min-height: 32px;
-  border-radius: 5px;
+  flex: 1;
+  height: 44px;
+  border-radius: 10px;
   border: none;
-  font-weight: 700;
   font-size: 16px;
-  line-height: 100%;
+  line-height: 24px;
   letter-spacing: 0;
-  color: #fff;
   cursor: pointer;
 }
 
+.cancelButton:disabled,
+.confirmDeleteButton:disabled {
+  opacity: 0.4;
+}
+
 .cancelButton {
-  background: #757575;
+  background: #eff3ff;
+  font-weight: 500;
+  color: #121c2a;
 }
 
 .confirmDeleteButton {
-  background: #f62424;
+  background: #c62828;
+  font-weight: 600;
+  color: #fff;
 }

@@ -34,13 +34,13 @@ export default function ShareModal({ shareUrl, onCancel }: ShareModalProps) {
           여행 공유
         </h2>
 
+        <p className={classes.modalDescription}>
+          URL 주소 복사를 통해 여행을 공유할 수 있습니다.
+        </p>
+
         <div className={classes.urlBox}>
           <span className={classes.shareUrl}>{shareUrl}</span>
         </div>
-
-        <p className={classes.modalDescription}>
-          {'URL 주소 복사를 통해 여행을\n공유할 수 있습니다.'}
-        </p>
 
         <div className={classes.modalButtonGroup}>
           <button
