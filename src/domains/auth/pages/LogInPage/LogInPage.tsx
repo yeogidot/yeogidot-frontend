@@ -83,20 +83,7 @@ export default function LogInPage() {
   };
 
   return (
-    <AuthPageLayout
-      title="로그인"
-      centered
-      rightAction={
-        <Link
-          to="/signup"
-          className={classes.appBarAction}
-          state={{ forward: true }}
-          viewTransition
-        >
-          회원가입
-        </Link>
-      }
-    >
+    <AuthPageLayout title="로그인" centered>
       <form onSubmit={handleSubmit(onSubmit)} className={classes.form}>
         <AuthField
           label="이메일"
@@ -124,6 +111,18 @@ export default function LogInPage() {
           {isSubmitting ? '로그인 중...' : '로그인'}
         </Button>
       </form>
+
+      <p className={classes.signUpPrompt}>
+        계정이 없으신가요?
+        <Link
+          to="/signup"
+          className={classes.signUpLink}
+          state={{ forward: true }}
+          viewTransition
+        >
+          회원가입
+        </Link>
+      </p>
       {modalElement}
     </AuthPageLayout>
   );
