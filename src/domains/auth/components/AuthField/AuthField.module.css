@@ -6,9 +6,9 @@
 
 .label {
   color: #121c2a;
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 20px;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 24px;
 }
 
 .input {
@@ -48,10 +48,10 @@
 .message {
   margin: 0;
   color: #6b7280;
-  font-size: 13px;
-  line-height: 18px;
+  font-size: 14px;
+  line-height: 20px;
 }
 
 .error {
-  color: #c62828;
+  color: #e53935;
 }
