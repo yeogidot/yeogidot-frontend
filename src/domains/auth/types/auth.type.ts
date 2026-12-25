@@ -19,3 +19,10 @@ export interface Token {
   token_type: string;
   access_token: string;
 }
+
+export interface MyProfile {
+  userId: number;
+  email: string;
+  nickname: string | null;
+  nicknameRequired: boolean;
+}
