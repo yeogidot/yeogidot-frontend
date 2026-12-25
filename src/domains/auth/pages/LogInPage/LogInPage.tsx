@@ -1,121 +1,129 @@
 import { useForm } from 'react-hook-form';
 import { Link, useNavigate } from 'react-router-dom';
+import AuthField from '../../components/AuthField/AuthField';
+import AuthPageLayout from '../../components/AuthPageLayout/AuthPageLayout';
 import classes from './LogInPage.module.css';
-import LogoImg from '@assets/images/Logo.svg';
-import BackButton from '@components/Buttons/BackButton/BlackBackButton/BlackBackButton';
 import Button from '@components/Buttons/Button/Button';
 import { authService } from 'src/apis/services/auth';
 import type { LoginInput } from '../../types/auth.type';
 import useModal from '@hooks/useModal';
+import { HttpError } from 'src/types/error.type';
 
 export default function LogInPage() {
   const navigate = useNavigate();
   const { openModal, modalElement } = useModal();
 
-  // 1. React Hook Form 설정
   const {
     register,
     handleSubmit,
     setError,
-    formState: { errors },
+    formState: { errors, isSubmitting },
   } = useForm<LoginInput>();
 
-  // 2. 로그인 제출 핸들러
   const onSubmit = async (data: LoginInput) => {
     try {
-      // API 호출
-      const response = await authService.login(data);
+      const response = await authService.login({
+        email: data.email.trim(),
+        password: data.password,
+      });
 
-      // 3. 성공 처리
       if (response.data) {
-        const token = response.data;
-
-        // 예시: 토큰이 객체이고 accessToken 프로퍼티가 있다면
-        localStorage.setItem('accessToken', token.access_token);
-
-        // 메인 페이지로 이동
+        localStorage.setItem('accessToken', response.data.access_token);
         navigate('/my-travel', {
           viewTransition: true,
           state: { forward: true },
         });
       }
-    } catch (error: any) {
-      // 4. 에러 처리 (http.ts에서 던진 에러 잡기)
-      console.error(error);
+    } catch (error) {
+      if (error instanceof HttpError) {
+        if (error.status === 400) {
+          setError(
+            'password',
+            { message: '이메일 또는 비밀번호를 확인해주세요.' },
+            { shouldFocus: true }
+          );
+          return;
+        }
+        if (error.status === 403) {
+          setError(
+            'password',
+            { message: '이메일 또는 비밀번호가 일치하지 않습니다.' },
+            { shouldFocus: true }
+          );
+          return;
+        }
+        if (error.status === 404) {
+          setError(
+            'email',
+            { message: '가입되지 않은 이메일입니다.' },
+            { shouldFocus: true }
+          );
+          return;
+        }
 
-      const status = error.statusCode || error.status || error.response?.status;
-
-      if (status === 400) {
-        setError('password', { message: '이메일과 비밀번호를 입력해주세요.' });
-      } else if (status === 403) {
-        setError('password', {
-          message: '이메일 또는 비밀번호가 일치하지 않습니다.',
-        });
-      } else if (status === 404) {
-        setError('email', { message: '가입되지 않은 이메일입니다.' });
-      } else {
-        const errorMessage = error.message || '로그인에 실패했습니다.';
+        const detail =
+          typeof error.data === 'string' && error.data.trim()
+            ? error.data
+            : error.message;
         openModal({
-          title: '오류',
-          message: errorMessage,
+          title: '로그인 실패',
+          message: `로그인에 실패했습니다. (${error.status})\n${detail}`,
         });
+        return;
       }
+
+      openModal({
+        title: '로그인 실패',
+        message:
+          error instanceof Error
+            ? error.message
+            : '로그인 중 오류가 발생했습니다.',
+      });
     }
   };
 
   return (
-    <div className={classes.container}>
-      <Link to="/..">
-        <div className={classes.backButton}>
-          <BackButton />
-        </div>
-      </Link>
+    <AuthPageLayout centered>
+      <form onSubmit={handleSubmit(onSubmit)} className={classes.form}>
+        <AuthField
+          label="이메일"
+          type="email"
+          autoComplete="email"
+          placeholder="example@email.com"
+          error={errors.email?.message}
+          {...register('email', { required: '이메일을 입력해주세요.' })}
+        />
 
-      <img src={LogoImg} className={classes.logo} alt="Logo" />
+        <AuthField
+          label="비밀번호"
+          type="password"
+          autoComplete="current-password"
+          placeholder="비밀번호를 입력해주세요"
+          error={errors.password?.message}
+          {...register('password', { required: '비밀번호를 입력해주세요.' })}
+        />
 
-      {/* 5. form 태그로 감싸고 onSubmit 연결 */}
-      <form onSubmit={handleSubmit(onSubmit)} className={classes.logInForm}>
-        <div className={classes.idForm}>
-          <h2>이메일</h2>
-          <input
-            {...register('email', { required: '이메일을 입력해주세요' })}
-            className={classes.idInput}
-            type="email"
-          />
-          {errors.email && (
-            <span className={classes.errorMessage}>{errors.email.message}</span>
-          )}
-        </div>
+        <Button
+          type="submit"
+          className={classes.submitButton}
+          disabled={isSubmitting}
+        >
+          {isSubmitting ? '로그인 중...' : '로그인'}
+        </Button>
+      </form>
 
-        <div className={classes.passwordForm}>
-          <h2>비밀번호</h2>
-          <input
-            {...register('password', { required: '비밀번호를 입력해주세요' })}
-            type="password"
-            className={classes.passwordInput}
-          />
-          {errors.password && (
-            <span className={classes.errorMessage}>
-              {errors.password.message}
-            </span>
-          )}
-        </div>
-
+      <p className={classes.signUpPrompt}>
+        계정이 없으신가요?
         <Link
           to="/signup"
-          className={classes.signUp}
+          className={classes.signUpLink}
           state={{ forward: true }}
           viewTransition
         >
           회원가입
         </Link>
-
-        {/* 버튼 타입 submit으로 지정 */}
-        <Button type="submit" className={classes.logInButton}>
-          로그인
-        </Button>
-      </form>
+      </p>
       {modalElement}
-    </div>
+    </AuthPageLayout>
   );
 }

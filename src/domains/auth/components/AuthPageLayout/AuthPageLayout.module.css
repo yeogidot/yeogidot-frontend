@@ -1,0 +1,48 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  box-sizing: border-box;
+  background-color: #f8f9ff;
+  color: #121c2a;
+}
+
+.withAppBar {
+  padding-top: 56px;
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  width: 100%;
+  max-width: 440px;
+  margin: 0 auto;
+  padding: 16px 24px 32px;
+  box-sizing: border-box;
+}
+
+.centered {
+  justify-content: center;
+  padding-bottom: 88px;
+}
+
+.brand {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 28px;
+}
+
+.logo {
+  width: 170px;
+  height: 85px;
+}
+
+.brandCompact {
+  margin-bottom: 24px;
+}
+
+.brandCompact .logo {
+  width: 140px;
+  height: 70px;
+}
