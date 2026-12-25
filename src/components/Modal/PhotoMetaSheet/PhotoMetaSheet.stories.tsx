@@ -8,6 +8,9 @@ const meta = {
   component: PhotoMetaSheet,
   args: {
     isOpen: true,
+    // TravelPhotoComment 전체화면처럼 항상 떠 있는 기본 형태
+    dismissible: false,
+    heightVar: '--photo-meta-sheet-height',
     onClose: fn(),
     onApply: fn(),
     initialTakenAt: '2026-10-11T14:30:00',

@@ -303,20 +303,29 @@ export default function TravelPhotoComment() {
   if (isFullPhoto) {
     return (
       <>
-        <FullPhotoLayout photo={datedPhotoData}>
-          <div className={classes.fullPhotoBack}>
-            <button
-              type="button"
-              className={classes.backButton}
-              onClick={() => setIsFullPhoto(false)}
-              aria-label="사진 기록으로 돌아가기"
-            >
-              <ArrowBackIcon aria-hidden="true" />
-            </button>
-          </div>
-        </FullPhotoLayout>
+        {/* 검정 레터박스는 화면 가득 유지. 사진 이미지만 시트 실측 높이만큼
+            뺀 위쪽 영역에 배치되고, 라운드 밖으로는 검정 레터박스가 보인다. */}
+        <div className={classes.fullPhotoScreen}>
+          <FullPhotoLayout
+            photo={datedPhotoData}
+            imageHeight="calc(100vh - var(--photo-meta-sheet-height, 340px))"
+          >
+            <div className={classes.fullPhotoBack}>
+              <button
+                type="button"
+                className={classes.backButton}
+                onClick={() => setIsFullPhoto(false)}
+                aria-label="사진 기록으로 돌아가기"
+              >
+                <ArrowBackIcon aria-hidden="true" />
+              </button>
+            </div>
+          </FullPhotoLayout>
+        </div>
         <PhotoMetaSheet
           isOpen
+          dismissible={false}
+          heightVar="--photo-meta-sheet-height"
           onClose={() => setIsFullPhoto(false)}
           applying={isSavingMeta}
           initialTakenAt={photo.takenAt ?? photo.createdDate ?? null}
@@ -324,7 +333,7 @@ export default function TravelPhotoComment() {
             photo.region && photo.latitude != null && photo.longitude != null
               ? {
                   name: photo.region,
-                  address: photo.region,
+                  address: '',
                   latitude: photo.latitude,
                   longitude: photo.longitude,
                 }

@@ -8,6 +8,7 @@
 }
 
 .selector {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -72,7 +73,8 @@
   color: #596579;
 }
 
-.dateInput {
+.dateInput,
+.hiddenDateInput {
   border: none;
   background: transparent;
   outline: none;
@@ -82,6 +84,18 @@
   line-height: 24px;
   color: #121c2a;
   padding: 0;
+}
+
+/* showPicker()의 앵커: 렌더는 돼야 하므로 display:none 대신 투명 1px 처리 */
+.hiddenDateInput {
+  position: absolute;
+  top: 50%;
+  right: 14px;
+  transform: translateY(-50%);
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
 }
 
 .buttonGroup {

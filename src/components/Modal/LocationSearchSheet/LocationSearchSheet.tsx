@@ -45,8 +45,13 @@ export default function LocationSearchSheet({
       isOpen={isOpen}
       onClose={onClose}
       title="위치 검색"
-      snapPoints={[0, 0.5, 1]}
+      /* 화면의 80% 크기로 고정. 더 커지지는 않고, 아래로 드래그/backdrop 탭으로
+         닫을 수 있다. scroller 높이로 지정하는 이유: content detent에서
+         컨테이너 height가 라이브러리에 의해 auto로 강제되기 때문. */
+      detent="content"
+      snapPoints={[0, 1]}
       initialSnap={1}
+      contentHeight="calc(80dvh - 20px)"
       zIndex={zIndex}
     >
       <div className={classes.searchField}>

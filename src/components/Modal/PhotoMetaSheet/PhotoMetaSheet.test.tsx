@@ -57,20 +57,17 @@ describe('PhotoMetaSheet', () => {
       />
     );
 
-    await screen
-      .getByRole('button', { name: /위치 정보 없음/ })
-      .click();
+    await screen.getByRole('button', { name: /위치 정보 없음/ }).click();
 
     await expect
       .element(screen.getByRole('heading', { name: '위치 검색' }))
       .toBeInTheDocument();
 
-    await screen
-      .getByRole('button', { name: /광안리해수욕장/ })
-      .click();
+    await screen.getByRole('button', { name: /광안리해수욕장/ }).click();
 
+    // 첫 시트에는 장소명이 아니라 광역/기초 주소만 표시된다
     await expect
-      .element(screen.getByText('광안리해수욕장'))
+      .element(screen.getByText('부산 수영구'))
       .toBeVisible();
 
     await screen.getByRole('button', { name: '적용' }).click();
