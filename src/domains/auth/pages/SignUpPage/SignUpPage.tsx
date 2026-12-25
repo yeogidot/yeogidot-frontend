@@ -1,4 +1,4 @@
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -96,7 +96,6 @@ export default function SignUpPage() {
   return (
     <AuthPageLayout
       title="회원가입"
-      description="여기닷에서 여행의 순간을 기록해보세요."
       onBack={() =>
         navigate('/login', { viewTransition: true, state: { forward: false } })
       }
@@ -185,18 +184,6 @@ export default function SignUpPage() {
           {isSubmitting ? '가입 중...' : '회원가입'}
         </Button>
       </form>
-
-      <p className={classes.logInPrompt}>
-        이미 계정이 있으신가요?
-        <Link
-          to="/login"
-          className={classes.logInLink}
-          state={{ forward: false }}
-          viewTransition
-        >
-          로그인
-        </Link>
-      </p>
       {modalElement}
     </AuthPageLayout>
   );

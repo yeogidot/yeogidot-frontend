@@ -11,6 +11,14 @@ vi.mock('src/apis/services/auth', () => ({
   },
 }));
 
+vi.mock('@components/AppBar/AppBar', () => ({
+  default: ({ title }: { title: string }) => (
+    <header>
+      <h1>{title}</h1>
+    </header>
+  ),
+}));
+
 function renderSignUpPage() {
   return render(
     <MemoryRouter initialEntries={['/signup']}>

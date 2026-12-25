@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react';
+import AppBar from '@components/AppBar/AppBar';
 import LogoImg from '@assets/images/Logo.svg';
-import BackButton from '@components/Buttons/BackButton/BlackBackButton/BlackBackButton';
 import classes from './AuthPageLayout.module.css';
 
 type AuthPageLayoutProps = {
   title: string;
-  description: string;
-  onBack: () => void;
+  onBack?: () => void;
+  rightAction?: ReactNode;
   centered?: boolean;
   compact?: boolean;
   children: ReactNode;
@@ -14,17 +14,15 @@ type AuthPageLayoutProps = {
 
 export default function AuthPageLayout({
   title,
-  description,
   onBack,
+  rightAction,
   centered = false,
   compact = false,
   children,
 }: AuthPageLayoutProps) {
   return (
     <div className={classes.page}>
-      <header className={classes.header}>
-        <BackButton onClick={onBack} />
-      </header>
+      <AppBar title={title} onBack={onBack} rightAction={rightAction} />
       <main
         className={`${classes.content} ${centered ? classes.centered : ''}`}
       >
@@ -32,8 +30,6 @@ export default function AuthPageLayout({
           className={`${classes.brand} ${compact ? classes.brandCompact : ''}`}
         >
           <img src={LogoImg} className={classes.logo} alt="여기닷" />
-          <h1 className={classes.title}>{title}</h1>
-          <p className={classes.description}>{description}</p>
         </div>
         {children}
       </main>

@@ -56,18 +56,3 @@
   padding: 0 16px;
   cursor: pointer;
 }
-
-.logInPrompt {
-  margin: 24px 0 0;
-  color: #5b6476;
-  font-size: 15px;
-  line-height: 22px;
-  text-align: center;
-}
-
-.logInLink {
-  margin-left: 8px;
-  color: #2563eb;
-  font-weight: 600;
-  text-decoration: none;
-}
