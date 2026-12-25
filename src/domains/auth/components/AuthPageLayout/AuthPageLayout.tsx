@@ -4,7 +4,7 @@ import LogoImg from '@assets/images/Logo.svg';
 import classes from './AuthPageLayout.module.css';
 
 type AuthPageLayoutProps = {
-  title: string;
+  title?: string;
   onBack?: () => void;
   rightAction?: ReactNode;
   centered?: boolean;
@@ -21,8 +21,10 @@ export default function AuthPageLayout({
   children,
 }: AuthPageLayoutProps) {
   return (
-    <div className={classes.page}>
-      <AppBar title={title} onBack={onBack} rightAction={rightAction} />
+    <div className={`${classes.page} ${title ? classes.withAppBar : ''}`}>
+      {title && (
+        <AppBar title={title} onBack={onBack} rightAction={rightAction} />
+      )}
       <main
         className={`${classes.content} ${centered ? classes.centered : ''}`}
       >

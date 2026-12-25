@@ -83,7 +83,7 @@ export default function LogInPage() {
   };
 
   return (
-    <AuthPageLayout title="로그인" centered>
+    <AuthPageLayout centered>
       <form onSubmit={handleSubmit(onSubmit)} className={classes.form}>
         <AuthField
           label="이메일"

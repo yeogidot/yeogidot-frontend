@@ -3,9 +3,12 @@
   flex-direction: column;
   min-height: 100dvh;
   box-sizing: border-box;
-  padding-top: 56px;
   background-color: #f8f9ff;
   color: #121c2a;
+}
+
+.withAppBar {
+  padding-top: 56px;
 }
 
 .content {
