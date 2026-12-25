@@ -8,6 +8,8 @@ import TrashIcon from '@assets/icons/trash-outline.svg?react';
 import DeleteConfirmModal from '@components/Modal/DeleteConfirmModal';
 import ErrorPage from '@components/ErrorPage/ErrorPage';
 import FullPhotoLayout from '../../components/FullPhotoLayout/FullPhotoLayout';
+import PhotoMetaSheet from '@components/Modal/PhotoMetaSheet/PhotoMetaSheet';
+import type { PlaceSuggestion } from '../../types/location.type';
 import type { DatedPhotoData, FullPhoto } from '../../types/photo.type';
 import { authService } from 'src/apis/services/auth';
 import { photoService } from 'src/apis/services/photo';
@@ -75,6 +77,7 @@ export default function TravelPhotoComment() {
   const commentInputRef = useRef<HTMLInputElement>(null);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [isFullPhoto, setIsFullPhoto] = useState(false);
+  const [isSavingMeta, setIsSavingMeta] = useState(false);
   const [commentText, setCommentText] = useState('');
   const [editingCommentId, setEditingCommentId] = useState<number | null>(null);
   const [commentToDelete, setCommentToDelete] = useState<number | null>(null);
@@ -161,6 +164,45 @@ export default function TravelPhotoComment() {
   const handleCancelEdit = () => {
     setEditingCommentId(null);
     setCommentText('');
+  };
+
+  const handleMetaApply = async (changes: {
+    takenAt: string;
+    place: PlaceSuggestion | null;
+  }) => {
+    const token = localStorage.getItem('accessToken');
+    if (!token || !travelId || !photoId) return;
+
+    setIsSavingMeta(true);
+    try {
+      if (changes.takenAt !== (photo?.takenAt ?? '')) {
+        await photoService.updatePhotoTakenTime(
+          Number(photoId),
+          changes.takenAt,
+          token
+        );
+      }
+      if (changes.place) {
+        await photoService.updatePhotoInfo(
+          Number(photoId),
+          {
+            latitude: changes.place.latitude,
+            longitude: changes.place.longitude,
+          },
+          token
+        );
+      }
+      await fetchTravel(Number(travelId), token);
+      setIsFullPhoto(false);
+    } catch (error) {
+      console.error('사진 정보 저장 실패:', error);
+      openModal({
+        title: '저장 실패',
+        message: '사진 정보를 저장하지 못했습니다.',
+      });
+    } finally {
+      setIsSavingMeta(false);
+    }
   };
 
   const handleComposerBlur = (event: FocusEvent<HTMLFormElement>) => {
@@ -273,6 +315,23 @@ export default function TravelPhotoComment() {
             </button>
           </div>
         </FullPhotoLayout>
+        <PhotoMetaSheet
+          isOpen
+          onClose={() => setIsFullPhoto(false)}
+          applying={isSavingMeta}
+          initialTakenAt={photo.takenAt ?? photo.createdDate ?? null}
+          initialPlace={
+            photo.region && photo.latitude != null && photo.longitude != null
+              ? {
+                  name: photo.region,
+                  address: photo.region,
+                  latitude: photo.latitude,
+                  longitude: photo.longitude,
+                }
+              : null
+          }
+          onApply={handleMetaApply}
+        />
         {modalElement}
       </>
     );

@@ -45,6 +45,9 @@
   display: flex;
   align-items: center;
 }
+.location {
+  color: #ffffff;
+}
 .photoInfo {
   display: flex;
   flex-direction: column;

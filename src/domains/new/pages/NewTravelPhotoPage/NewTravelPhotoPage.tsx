@@ -8,27 +8,38 @@ import CircularIconButton from '@components/CircularIconButton/CircularIconButto
 import CalendarIcon from '@assets/icons/datetime-white.svg';
 import BinIcon from '@assets/icons/trash-can.svg';
 import { useState } from 'react';
-import DatetimeModal from '@components/Modal/DatetimeModal/DatetimeModal';
+import PhotoMetaSheet from '@components/Modal/PhotoMetaSheet/PhotoMetaSheet';
 import DeleteConfirmModal from '@components/Modal/DeleteConfirmModal';
 import { useTravel } from 'src/domains/travel/hooks/travel';
+import type { PlaceSuggestion } from 'src/domains/travel/types/location.type';
 
 export default function FullPhotoPage() {
   const { travel, setTravel } = useTravel();
-  const setPhotoDate = (photoId: number | string, ISODateString: string) => {
-    setTravel(travel => {
-      const currentPhoto = travel.photos.find(({ id }) => id === photoId);
-      return currentPhoto
-        ? {
-            ...travel,
-            photos: [
-              ...travel.photos.filter(({ id }) => id !== photoId),
-              { ...currentPhoto, date: ISODateString },
-            ],
-          }
-        : travel;
-    });
+  const applyPhotoMeta = (
+    photoId: number | string,
+    changes: { takenAt: string; place: PlaceSuggestion | null }
+  ) => {
+    setTravel(travel => ({
+      ...travel,
+      photos: travel.photos.map(currentPhoto =>
+        currentPhoto.id === photoId
+          ? {
+              ...currentPhoto,
+              date: changes.takenAt,
+              GPSCoordinates: changes.place
+                ? {
+                    latitude: changes.place.latitude,
+                    longitude: changes.place.longitude,
+                  }
+                : currentPhoto.GPSCoordinates,
+              locationName: changes.place?.name ?? currentPhoto.locationName,
+              warning: changes.place ? false : currentPhoto.warning,
+            }
+          : currentPhoto
+      ),
+    }));
   };
-  const [datetimeModalState, setDatetimeModalState] = useState(false);
+  const [metaSheetState, setMetaSheetState] = useState(false);
   const [deleteModalState, setDeleteModalState] = useState(false);
   const photoId = useLocation().state.photo.id;
   const photo = travel.photos.find(({ id }) => id === photoId);
@@ -46,10 +57,13 @@ export default function FullPhotoPage() {
           ) : (
             <h2>날짜 정보 없음</h2>
           )}
-          {photo.warning && (
+          {photo.warning && !photo.locationName && (
             <h2 className={classes.warning}>
               <img src={WarningIcon} alt="경고 아이콘" /> 위치 정보 없음
             </h2>
+          )}
+          {photo.locationName && (
+            <h2 className={classes.location}>{photo.locationName}</h2>
           )}
         </div>
       </header>
@@ -57,7 +71,7 @@ export default function FullPhotoPage() {
         <CircularIconButton
           icon={CalendarIcon}
           onClick={() => {
-            setDatetimeModalState(true);
+            setMetaSheetState(true);
           }}
         />
         <CircularIconButton
@@ -67,15 +81,24 @@ export default function FullPhotoPage() {
           }}
         />
       </footer>
-      {datetimeModalState ? (
-        <DatetimeModal
-          currentDate={photo.date}
-          onCancel={() => setDatetimeModalState(false)}
-          onConfirm={date => {
-            if (date) {
-              setPhotoDate(photo.id, date);
-            }
-            setDatetimeModalState(false);
+      {metaSheetState ? (
+        <PhotoMetaSheet
+          isOpen
+          onClose={() => setMetaSheetState(false)}
+          initialTakenAt={photo.date}
+          initialPlace={
+            photo.locationName && photo.GPSCoordinates
+              ? {
+                  name: photo.locationName,
+                  address: '',
+                  latitude: photo.GPSCoordinates.latitude,
+                  longitude: photo.GPSCoordinates.longitude,
+                }
+              : null
+          }
+          onApply={changes => {
+            applyPhotoMeta(photo.id, changes);
+            setMetaSheetState(false);
           }}
         />
       ) : (

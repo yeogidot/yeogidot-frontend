@@ -1,0 +1,119 @@
+/* 시안 3402:181 — 셀렉터 행 흰 배경 + 보더 #dfe9fc, 라벨 Medium 13 #596579, 값 Medium 16 #121c2a
+   버튼은 모달 Neutral/Primary 규격(#eff3ff, #2563eb / h44 r10) */
+.selectors {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 16px;
+}
+
+.selector {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 13px;
+  box-sizing: border-box;
+  background: #ffffff;
+  border: 1px solid #dfe9fc;
+  border-radius: 12px;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.selectorLeft {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.icon {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  color: #596579;
+}
+
+.caret {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  color: #596579;
+}
+
+.selectorText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.label {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+  color: #596579;
+}
+
+.value {
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 24px;
+  color: #121c2a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.valuePlaceholder {
+  composes: value;
+  font-weight: 400;
+  color: #596579;
+}
+
+.dateInput {
+  border: none;
+  background: transparent;
+  outline: none;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 24px;
+  color: #121c2a;
+  padding: 0;
+}
+
+.buttonGroup {
+  display: flex;
+  gap: 12px;
+  padding-top: 24px;
+}
+
+.button {
+  flex: 1;
+  height: 44px;
+  border: none;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 16px;
+  line-height: 24px;
+  cursor: pointer;
+}
+
+.button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.cancelButton {
+  background: #eff3ff;
+  font-weight: 500;
+  color: #121c2a;
+}
+
+.applyButton {
+  background: #2563eb;
+  font-weight: 600;
+  color: #ffffff;
+}
