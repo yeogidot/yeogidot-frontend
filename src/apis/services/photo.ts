@@ -130,7 +130,7 @@ export const photoService = {
   updatePhotoTakenTime: (id: number, newTakenTime: string, token: string) => {
     return http.put(
       `/api/photos/${id}/taken-at`,
-      { content: newTakenTime },
+      { takenAt: newTakenTime },
       token
     );
   },

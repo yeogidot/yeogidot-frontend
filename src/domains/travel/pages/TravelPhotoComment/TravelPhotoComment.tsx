@@ -8,6 +8,8 @@ import TrashIcon from '@assets/icons/trash-outline.svg?react';
 import DeleteConfirmModal from '@components/Modal/DeleteConfirmModal';
 import ErrorPage from '@components/ErrorPage/ErrorPage';
 import FullPhotoLayout from '../../components/FullPhotoLayout/FullPhotoLayout';
+import PhotoMetaSheet from '@components/Modal/PhotoMetaSheet/PhotoMetaSheet';
+import type { PlaceSuggestion } from '../../types/location.type';
 import type { DatedPhotoData, FullPhoto } from '../../types/photo.type';
 import { authService } from 'src/apis/services/auth';
 import { photoService } from 'src/apis/services/photo';
@@ -75,6 +77,7 @@ export default function TravelPhotoComment() {
   const commentInputRef = useRef<HTMLInputElement>(null);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [isFullPhoto, setIsFullPhoto] = useState(false);
+  const [isSavingMeta, setIsSavingMeta] = useState(false);
   const [commentText, setCommentText] = useState('');
   const [editingCommentId, setEditingCommentId] = useState<number | null>(null);
   const [commentToDelete, setCommentToDelete] = useState<number | null>(null);
@@ -161,6 +164,45 @@ export default function TravelPhotoComment() {
   const handleCancelEdit = () => {
     setEditingCommentId(null);
     setCommentText('');
+  };
+
+  const handleMetaApply = async (changes: {
+    takenAt: string;
+    place: PlaceSuggestion | null;
+  }) => {
+    const token = localStorage.getItem('accessToken');
+    if (!token || !travelId || !photoId) return;
+
+    setIsSavingMeta(true);
+    try {
+      if (changes.takenAt !== (photo?.takenAt ?? '')) {
+        await photoService.updatePhotoTakenTime(
+          Number(photoId),
+          changes.takenAt,
+          token
+        );
+      }
+      if (changes.place) {
+        await photoService.updatePhotoInfo(
+          Number(photoId),
+          {
+            latitude: changes.place.latitude,
+            longitude: changes.place.longitude,
+          },
+          token
+        );
+      }
+      await fetchTravel(Number(travelId), token);
+      setIsFullPhoto(false);
+    } catch (error) {
+      console.error('사진 정보 저장 실패:', error);
+      openModal({
+        title: '저장 실패',
+        message: '사진 정보를 저장하지 못했습니다.',
+      });
+    } finally {
+      setIsSavingMeta(false);
+    }
   };
 
   const handleComposerBlur = (event: FocusEvent<HTMLFormElement>) => {
@@ -261,18 +303,44 @@ export default function TravelPhotoComment() {
   if (isFullPhoto) {
     return (
       <>
-        <FullPhotoLayout photo={datedPhotoData}>
-          <div className={classes.fullPhotoBack}>
-            <button
-              type="button"
-              className={classes.backButton}
-              onClick={() => setIsFullPhoto(false)}
-              aria-label="사진 기록으로 돌아가기"
-            >
-              <ArrowBackIcon aria-hidden="true" />
-            </button>
-          </div>
-        </FullPhotoLayout>
+        {/* 검정 레터박스는 화면 가득 유지. 사진 이미지만 시트 실측 높이만큼
+            뺀 위쪽 영역에 배치되고, 라운드 밖으로는 검정 레터박스가 보인다. */}
+        <div className={classes.fullPhotoScreen}>
+          <FullPhotoLayout
+            photo={datedPhotoData}
+            imageHeight="calc(100vh - var(--photo-meta-sheet-height, 340px))"
+          >
+            <div className={classes.fullPhotoBack}>
+              <button
+                type="button"
+                className={classes.backButton}
+                onClick={() => setIsFullPhoto(false)}
+                aria-label="사진 기록으로 돌아가기"
+              >
+                <ArrowBackIcon aria-hidden="true" />
+              </button>
+            </div>
+          </FullPhotoLayout>
+        </div>
+        <PhotoMetaSheet
+          isOpen
+          dismissible={false}
+          heightVar="--photo-meta-sheet-height"
+          onClose={() => setIsFullPhoto(false)}
+          applying={isSavingMeta}
+          initialTakenAt={photo.takenAt ?? photo.createdDate ?? null}
+          initialPlace={
+            photo.region && photo.latitude != null && photo.longitude != null
+              ? {
+                  name: photo.region,
+                  address: '',
+                  latitude: photo.latitude,
+                  longitude: photo.longitude,
+                }
+              : null
+          }
+          onApply={handleMetaApply}
+        />
         {modalElement}
       </>
     );

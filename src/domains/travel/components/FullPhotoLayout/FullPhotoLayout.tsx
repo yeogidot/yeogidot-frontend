@@ -11,6 +11,11 @@ interface Props {
   photo: DatedPhotoData;
   children?: ReactNode;
   imageWidthDefaultPercent?: number;
+  /**
+   * 이미지 박스의 높이. 지정하면 검정 레터박스 컨테이너는 화면 가득 유지한 채,
+   * 사진 자체는 주어진 높이(예: 시트 위 영역) 안에 배치된다.
+   */
+  imageHeight?: string;
 }
 
 const MAX_WIDTH_PERCENT = 300;
@@ -20,6 +25,7 @@ export default function FullPhotoLayout({
   photo,
   children,
   imageWidthDefaultPercent = 100,
+  imageHeight,
 }: Props) {
   const [_, setPointerStatus] = useState<{
     eventCache: React.PointerEvent[];
@@ -97,6 +103,11 @@ export default function FullPhotoLayout({
         className={classes.image}
         src={photo.url}
         width={`${imageWidthPercent}%`}
+        style={
+          imageHeight
+            ? { height: imageHeight, minHeight: imageHeight }
+            : undefined
+        }
         alt="현재 사진"
       />
     </div>

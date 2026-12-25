@@ -204,3 +204,31 @@ describe('photoService.uploadPhotos', () => {
     expect(requests).toHaveLength(0);
   });
 });
+
+describe('photoService.updatePhotoTakenTime', () => {
+  it('PUT taken-at 요청 본문 키는 content가 아니라 takenAt이다', async () => {
+    const requests: { url: string; method: string; body: unknown }[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        requests.push({
+          url: String(input),
+          method: (init?.method ?? 'GET').toUpperCase(),
+          body: init?.body ? JSON.parse(String(init.body)) : null,
+        });
+        return jsonResponse({}, 200);
+      })
+    );
+
+    await photoService.updatePhotoTakenTime(
+      7,
+      '2026-10-11T14:30:00',
+      'token'
+    );
+
+    expect(requests).toHaveLength(1);
+    expect(requests[0].method).toBe('PUT');
+    expect(requests[0].url).toContain('/api/photos/7/taken-at');
+    expect(requests[0].body).toEqual({ takenAt: '2026-10-11T14:30:00' });
+  });
+});

@@ -18,6 +18,8 @@ export interface DatedPhotoData extends PhotoData {
 
 export interface FullPhotoData extends DatedPhotoData {
   GPSCoordinates: { latitude: number; longitude: number } | null;
+  /** 위치 검색 시트에서 선택한 장소 이름(서저장 전 화면 표시용) */
+  locationName?: string;
 }
 
 export interface WebViewPhoto {
