@@ -106,7 +106,7 @@ export default function SignUpPage() {
           label="닉네임"
           type="text"
           autoComplete="nickname"
-          placeholder="2~20자, 한글·영문·숫자·밑줄"
+          placeholder="닉네임을 입력해주세요"
           helperText="한글, 영문, 숫자, 밑줄을 사용해 2~20자로 입력해주세요."
           error={errors.nickname?.message}
           {...register('nickname')}
