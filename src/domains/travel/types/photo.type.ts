@@ -8,6 +8,12 @@ export interface PhotoData {
 }
 export interface DatedPhotoData extends PhotoData {
   date: string | null;
+  /**
+   * 서버에서 불러온 원래 촬영 날짜.
+   * 여행 수정 화면에서 date와 비교해 변경된 사진만 촬영 날짜를 갱신할 때 사용한다.
+   * 새로 추가한 사진에는 없다.
+   */
+  originalDate?: string | null;
 }
 
 export interface FullPhotoData extends DatedPhotoData {

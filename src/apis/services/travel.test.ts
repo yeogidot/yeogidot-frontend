@@ -56,13 +56,20 @@ function makeNewPhoto(index: number, file?: File) {
   };
 }
 
-function makeStoredPhoto(id: number) {
+// blob: 프로토콜이 아니면 서버에 이미 저장된 사진으로 처리된다.
+// originalDate를 date와 같은 기본값으로 두면 촬영 날짜 변경으로 취급되지 않는다.
+function makeStoredPhoto(
+  id: number,
+  overrides: Partial<{ date: string | null; originalDate: string | null }> = {}
+) {
   return {
     id,
     url: `https://example.com/stored-${id}.webp`,
     file: new File(['x'], `stored-${id}.jpg`),
     date: '2026-01-01T10:00:00',
     GPSCoordinates: null,
+    originalDate: '2026-01-01T10:00:00',
+    ...overrides,
   };
 }
 
@@ -135,5 +142,127 @@ describe('travelService.updateTravelInfo', () => {
       ...Array.from({ length: 45 }, (_, index) => 101 + index),
     ]);
     expect(payload.representativePhotoId).toBe(901);
+  });
+});
+
+describe('travelService.updateTravelInfo photo taken-at sync', () => {
+  it('서버에 저장된 사진의 촬영 날짜를 바꾸면 개별 사진 API를 호출한다', async () => {
+    const travel: NewTravelInfo = {
+      title: '여행',
+      thumbnailPhotoId: 1,
+      photos: [makeStoredPhoto(1, { date: '2026-02-01T09:30' })],
+    };
+    const takenAtSpy = vi
+      .spyOn(photoService, 'updatePhotoTakenTime')
+      .mockResolvedValue({ data: undefined, status: 200 });
+    recordFetch(() =>
+      jsonResponse({ status: 200, message: '여행이 수정되었습니다.' })
+    );
+
+    await travelService.updateTravelInfo(10, travel, 'token');
+
+    expect(takenAtSpy).toHaveBeenCalledWith(1, '2026-02-01T09:30', 'token');
+  });
+
+  it('변경하지 않은 날짜와 같은 시각의 다른 표기는 갱신하지 않는다', async () => {
+    const travel: NewTravelInfo = {
+      title: '여행',
+      thumbnailPhotoId: 1,
+      photos: [
+        makeStoredPhoto(1),
+        makeStoredPhoto(2, {
+          date: '2026-01-01T10:00',
+          originalDate: '2026-01-01T10:00:00',
+        }),
+      ],
+    };
+    const takenAtSpy = vi
+      .spyOn(photoService, 'updatePhotoTakenTime')
+      .mockResolvedValue({ data: undefined, status: 200 });
+    const requests = recordFetch(() =>
+      jsonResponse({ status: 200, message: '여행이 수정되었습니다.' })
+    );
+
+    await travelService.updateTravelInfo(10, travel, 'token');
+
+    expect(takenAtSpy).not.toHaveBeenCalled();
+    expect(requests).toHaveLength(1);
+    expect(requests[0].method).toBe('PATCH');
+  });
+
+  it('날짜 정보가 없던 기존 사진에 날짜를 입력하면 갱신한다', async () => {
+    const travel: NewTravelInfo = {
+      title: '여행',
+      thumbnailPhotoId: 1,
+      photos: [
+        makeStoredPhoto(1, { date: '2026-03-05T08:00', originalDate: null }),
+      ],
+    };
+    const takenAtSpy = vi
+      .spyOn(photoService, 'updatePhotoTakenTime')
+      .mockResolvedValue({ data: undefined, status: 200 });
+    recordFetch(() =>
+      jsonResponse({ status: 200, message: '여행이 수정되었습니다.' })
+    );
+
+    await travelService.updateTravelInfo(10, travel, 'token');
+
+    expect(takenAtSpy).toHaveBeenCalledWith(1, '2026-03-05T08:00', 'token');
+  });
+
+  it('촬영 날짜를 비우는 변경은 사진 API가 지원하지 않아 호출하지 않는다', async () => {
+    const travel: NewTravelInfo = {
+      title: '여행',
+      thumbnailPhotoId: 1,
+      photos: [makeStoredPhoto(1, { date: null })],
+    };
+    const takenAtSpy = vi
+      .spyOn(photoService, 'updatePhotoTakenTime')
+      .mockResolvedValue({ data: undefined, status: 200 });
+    const requests = recordFetch(() =>
+      jsonResponse({ status: 200, message: '여행이 수정되었습니다.' })
+    );
+
+    await travelService.updateTravelInfo(10, travel, 'token');
+
+    expect(takenAtSpy).not.toHaveBeenCalled();
+    expect(requests).toHaveLength(1);
+    expect(requests[0].method).toBe('PATCH');
+  });
+
+  it('새로 추가한 사진은 개별 갱신 대상에서 제외하고 업로드 메타데이터로 보낸다', async () => {
+    const travel: NewTravelInfo = {
+      title: '여행',
+      thumbnailPhotoId: 1,
+      photos: [
+        makeStoredPhoto(1, { date: '2026-02-01T09:30' }),
+        {
+          id: 'blob-1',
+          url: 'blob:http://localhost/abc',
+          file: new File(['x'], 'new.jpg', { type: 'image/jpeg' }),
+          date: '2026-04-04T10:00',
+          GPSCoordinates: null,
+        },
+      ],
+    };
+    const takenAtSpy = vi
+      .spyOn(photoService, 'updatePhotoTakenTime')
+      .mockResolvedValue({ data: undefined, status: 200 });
+    const uploadSpy = vi
+      .spyOn(photoService, 'uploadPhotos')
+      .mockResolvedValue(makeUploadedPhotos(1, 99));
+    recordFetch(() =>
+      jsonResponse({ status: 200, message: '여행이 수정되었습니다.' })
+    );
+
+    await travelService.updateTravelInfo(10, travel, 'token');
+
+    // 기존 사진(1)만 개별 API로 갱신하고, blob 사진은 호출 대상이 아니다.
+    expect(takenAtSpy).toHaveBeenCalledTimes(1);
+    expect(takenAtSpy).toHaveBeenCalledWith(1, '2026-02-01T09:30', 'token');
+    // 새 사진의 날짜는 업로드 메타데이터로 전달된다.
+    expect(uploadSpy).toHaveBeenCalledTimes(1);
+    const metadata = uploadSpy.mock.calls[0][1];
+    expect(metadata[0]).toMatchObject({ takenAt: '2026-04-04T10:00' });
   });
 });
