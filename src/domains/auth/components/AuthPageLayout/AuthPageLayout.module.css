@@ -1,0 +1,73 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  box-sizing: border-box;
+  background-color: #f8f9ff;
+  color: #121c2a;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  min-height: 56px;
+  padding: 8px 12px 0;
+  box-sizing: border-box;
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  width: 100%;
+  max-width: 440px;
+  margin: 0 auto;
+  padding: 12px 24px 32px;
+  box-sizing: border-box;
+}
+
+.centered {
+  justify-content: center;
+  padding-bottom: 88px;
+}
+
+.brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-bottom: 32px;
+  text-align: center;
+}
+
+.brandCompact {
+  margin-bottom: 24px;
+}
+
+.logo {
+  width: 190px;
+  height: 95px;
+  margin-bottom: 8px;
+}
+
+.brandCompact .logo {
+  width: 140px;
+  height: 70px;
+  margin-bottom: 4px;
+}
+
+.title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 32px;
+  letter-spacing: -0.6px;
+}
+
+.description {
+  margin: 8px 0 0;
+  color: #5b6476;
+  font-size: 15px;
+  line-height: 22px;
+  word-break: keep-all;
+}
