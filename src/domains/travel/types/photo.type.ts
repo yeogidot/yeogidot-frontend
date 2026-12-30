@@ -17,9 +17,20 @@ export interface DatedPhotoData extends PhotoData {
 }
 
 export interface FullPhotoData extends DatedPhotoData {
-  GPSCoordinates: { latitude: number; longitude: number } | null;
+  GPSCoordinates: PhotoCoordinates | null;
+  /**
+   * 서버에서 불러온 원래 좌표.
+   * 여행 수정 화면에서 GPSCoordinates와 비교해 변경된 사진만 위치를 갱신할 때 사용한다.
+   * 새로 추가한 사진에는 없다.
+   */
+  originalGPSCoordinates?: PhotoCoordinates | null;
   /** 위치 검색 시트에서 선택한 장소 이름(서저장 전 화면 표시용) */
   locationName?: string;
+}
+
+export interface PhotoCoordinates {
+  latitude: number;
+  longitude: number;
 }
 
 export interface WebViewPhoto {

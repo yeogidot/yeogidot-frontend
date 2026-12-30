@@ -8,39 +8,30 @@ import type {
 import { http } from '../http';
 import { photoService } from './photo';
 import type { FullPhotoData } from 'src/domains/travel/types/photo.type';
+import { buildPhotoMetaUpdatePayload } from '@utils/photoMeta';
 
 /**
  * 로컬에서 새로 추가한 사진을 제외한 기존 사진 중,
- * 수정 화면에서 촬영 날짜를 바꾼 사진만 개별 사진 API로 갱신한다.
+ * 수정 화면에서 촬영 날짜나 위치를 바꾼 사진만 사진 PATCH로 갱신한다.
+ * 날짜·좌표 변경은 사진당 요청 한 번에 담아 부분 저장 실패를 줄인다. (JIH-64)
  */
-async function syncChangedPhotoTakenAt(
+async function syncChangedStoredPhotos(
   photos: FullPhotoData[],
   token: string
 ): Promise<void> {
-  const updates = photos
-    .filter((photo): photo is FullPhotoData & { date: string } =>
-      isTakenAtChanged(photo.date, photo.originalDate)
-    )
-    .map(({ id, date }) =>
-      photoService.updatePhotoTakenTime(Number(id), date, token)
+  const updates = photos.flatMap(photo => {
+    const payload = buildPhotoMetaUpdatePayload(
+      { takenAt: photo.date, coordinates: photo.GPSCoordinates },
+      {
+        takenAt: photo.originalDate ?? null,
+        coordinates: photo.originalGPSCoordinates ?? null,
+      }
     );
+    return payload
+      ? [photoService.updatePhotoInfo(Number(photo.id), payload, token)]
+      : [];
+  });
   await Promise.all(updates);
-}
-
-/**
- * 여행 수정 화면에서 촬영 날짜가 실제로 변경됐는지 판단한다.
- * DatetimeModal은 `2026-01-29T12:00`, 서버는 `2026-01-29T12:00:00` 처럼
- * 표기가 달라서 문자열이 달라도 같은 시각이면 변경으로 보지 않는다.
- */
-function isTakenAtChanged(
-  date: string | null,
-  originalDate: string | null | undefined
-): boolean {
-  // 촬영 날짜를 비우는 요청은 사진 API가 지원하지 않아 무시한다.
-  if (!date) return false;
-  if (date === originalDate) return false;
-  if (!originalDate) return true;
-  return new Date(date).getTime() !== new Date(originalDate).getTime();
 }
 
 export const travelService = {
@@ -128,9 +119,9 @@ export const travelService = {
     const oldPhotos = travel.photos.filter(
       ({ url }) => new URL(url).protocol !== 'blob:'
     );
-    // 수정 화면에서 바꾼 기존 사진의 촬영 날짜를 여행 저장 요청과 별개 사진 API로 반영한다.
-    // 여행 PATCH에는 사진 날짜를 담는 필드가 없어서 여기서 갱신해야 서버에 저장된다. (JIH-57)
-    await syncChangedPhotoTakenAt(oldPhotos, token);
+    // 수정 화면에서 바꾼 기존 사진의 촬영 날짜·위치를 여행 저장 요청과 함께 반영한다.
+    // 여행 PATCH에는 사진 필드가 없어서 개별 사진 PATCH로 갱신해야 서버에 저장된다. (JIH-57, JIH-64)
+    await syncChangedStoredPhotos(oldPhotos, token);
     if (newPhotos.length === 0) {
       return http.patch<{ status: number; message: string }>(
         `/api/travels/${travelId}`,

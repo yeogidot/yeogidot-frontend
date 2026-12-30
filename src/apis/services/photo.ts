@@ -128,13 +128,6 @@ export const photoService = {
   getPhotosForMap: (token: string) => {
     return http.get<PhotoMarkerData[]>(`/api/photos/map-markers`, token);
   },
-  updatePhotoTakenTime: (id: number, newTakenTime: string, token: string) => {
-    return http.put(
-      `/api/photos/${id}/taken-at`,
-      { takenAt: newTakenTime },
-      token
-    );
-  },
   updatePhotoTravelDay: (photoId: number, dayId: string, token: string) => {
     return http.post(`/api/photos/${photoId}/comments`, { dayId }, token);
   },

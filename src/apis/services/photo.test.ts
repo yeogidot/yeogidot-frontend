@@ -205,8 +205,8 @@ describe('photoService.uploadPhotos', () => {
   });
 });
 
-describe('photoService.updatePhotoTakenTime', () => {
-  it('PUT taken-at 요청 본문 키는 content가 아니라 takenAt이다', async () => {
+describe('photoService.updatePhotoInfo', () => {
+  it('사진 PATCH는 날짜·좌표 등 받은 필드만 본문에 담아 보낸다', async () => {
     const requests: { url: string; method: string; body: unknown }[] = [];
     vi.stubGlobal(
       'fetch',
@@ -216,19 +216,46 @@ describe('photoService.updatePhotoTakenTime', () => {
           method: (init?.method ?? 'GET').toUpperCase(),
           body: init?.body ? JSON.parse(String(init.body)) : null,
         });
-        return jsonResponse({}, 200);
+        return jsonResponse({ status: 200, message: '수정 성공' }, 200);
       })
     );
 
-    await photoService.updatePhotoTakenTime(
+    await photoService.updatePhotoInfo(
       7,
-      '2026-10-11T14:30:00',
+      { takenAt: '2026-10-11T14:30:00', latitude: 35.15, longitude: 129.12 },
       'token'
     );
 
     expect(requests).toHaveLength(1);
-    expect(requests[0].method).toBe('PUT');
-    expect(requests[0].url).toContain('/api/photos/7/taken-at');
-    expect(requests[0].body).toEqual({ takenAt: '2026-10-11T14:30:00' });
+    expect(requests[0].method).toBe('PATCH');
+    expect(requests[0].url).toContain('/api/photos/7');
+    expect(requests[0].body).toEqual({
+      takenAt: '2026-10-11T14:30:00',
+      latitude: 35.15,
+      longitude: 129.12,
+    });
+  });
+
+  it('본문에 넣지 않은 필드는 요청에 포함되지 않는다', async () => {
+    const requests: { body: Record<string, unknown> | null }[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+        requests.push({
+          body: init?.body
+            ? (JSON.parse(String(init.body)) as Record<string, unknown>)
+            : null,
+        });
+        return jsonResponse({ status: 200, message: '수정 성공' }, 200);
+      })
+    );
+
+    await photoService.updatePhotoInfo(
+      7,
+      { latitude: 1, longitude: 2 },
+      'token'
+    );
+
+    expect(requests[0].body).not.toHaveProperty('takenAt');
   });
 });

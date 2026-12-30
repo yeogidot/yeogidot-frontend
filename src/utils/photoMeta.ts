@@ -1,10 +1,10 @@
-import type { PhotoUpdateFields } from 'src/domains/travel/types/photo.type';
+import type {
+  PhotoCoordinates,
+  PhotoUpdateFields,
+} from 'src/domains/travel/types/photo.type';
 import { isSameInstant } from './date';
 
-export interface PhotoCoordinates {
-  latitude: number;
-  longitude: number;
-}
+export type { PhotoCoordinates };
 
 export interface PhotoMetaChanges {
   takenAt: string | null;
