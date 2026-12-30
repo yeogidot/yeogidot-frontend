@@ -326,6 +326,7 @@ describe('TravelPhotoComment', () => {
     await screen.getByRole('button', { name: '적용' }).click();
 
     expect(updatePhotoTakenTime).not.toHaveBeenCalled();
+    expect(updatePhotoInfo).not.toHaveBeenCalled();
   });
 
   it('표기가 다를 뿐 같은 시각의 촬영 날짜는 변경으로 보지 않는다', async () => {
@@ -340,5 +341,23 @@ describe('TravelPhotoComment', () => {
     await screen.getByRole('button', { name: '적용' }).click();
 
     expect(updatePhotoTakenTime).not.toHaveBeenCalled();
+    expect(updatePhotoInfo).not.toHaveBeenCalled();
+  });
+
+  it('위치를 바꾸면 사진 PATCH 한 번으로 좌표만 저장한다', async () => {
+    const screen = await renderPhotoCommentPage();
+    await screen.getByRole('button', { name: '전체화면 보기' }).click();
+    await screen.getByRole('button', { name: /부산 광안리/ }).click();
+    await screen.getByRole('button', { name: /광안리해수욕장/ }).click();
+    await screen.getByRole('button', { name: '적용' }).click();
+
+    expect(updatePhotoInfo).toHaveBeenCalledWith(
+      10,
+      { latitude: 35.1583, longitude: 129.119 },
+      'test-token'
+    );
+    expect(updatePhotoTakenTime).not.toHaveBeenCalled();
+    // 저장 후 여행 상세를 다시 읽어 서버 기준 표시로 맞춘다.
+    expect(getTravel).toHaveBeenCalledTimes(2);
   });
 });

@@ -14,7 +14,7 @@ import type { DatedPhotoData, FullPhoto } from '../../types/photo.type';
 import { authService } from 'src/apis/services/auth';
 import { photoService } from 'src/apis/services/photo';
 import { travelService } from 'src/apis/services/travel';
-import { isSameInstant } from '@utils/date';
+import { buildPhotoMetaUpdatePayload } from '@utils/photoMeta';
 import { useApi } from 'src/hooks/api';
 import useModal from '@hooks/useModal';
 import classes from './TravelPhotoComment.module.css';
@@ -181,28 +181,34 @@ export default function TravelPhotoComment() {
     const token = localStorage.getItem('accessToken');
     if (!token || !travelId || !photoId) return;
 
+    const payload = buildPhotoMetaUpdatePayload(
+      {
+        takenAt: changes.takenAt,
+        coordinates: changes.place
+          ? {
+              latitude: changes.place.latitude,
+              longitude: changes.place.longitude,
+            }
+          : null,
+      },
+      {
+        takenAt: metaSheetInitialTakenAt,
+        coordinates:
+          photo?.latitude != null && photo?.longitude != null
+            ? { latitude: photo.latitude, longitude: photo.longitude }
+            : null,
+      }
+    );
+    // 날짜·위치 변경이 없으면 요청 없이 시트만 닫는다.
+    if (!payload) {
+      setIsFullPhoto(false);
+      return;
+    }
+
     setIsSavingMeta(true);
     try {
-      if (
-        changes.takenAt &&
-        !isSameInstant(changes.takenAt, metaSheetInitialTakenAt)
-      ) {
-        await photoService.updatePhotoTakenTime(
-          Number(photoId),
-          changes.takenAt,
-          token
-        );
-      }
-      if (changes.place) {
-        await photoService.updatePhotoInfo(
-          Number(photoId),
-          {
-            latitude: changes.place.latitude,
-            longitude: changes.place.longitude,
-          },
-          token
-        );
-      }
+      // 촬영 날짜와 좌표를 PATCH 한 번으로 저장해 부분 저장 실패를 줄인다. (JIH-64)
+      await photoService.updatePhotoInfo(Number(photoId), payload, token);
       await fetchTravel(Number(travelId), token);
       setIsFullPhoto(false);
     } catch (error) {

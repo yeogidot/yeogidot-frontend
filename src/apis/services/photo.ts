@@ -3,6 +3,7 @@ import type {
   FullPhoto,
   PhotoMarkerData,
   PhotoMetadata,
+  PhotoUpdateFields,
   UploadedFullPhoto,
 } from '../../domains/travel/types/photo.type';
 import { photoFileToWebpSmart } from '@utils/photo';
@@ -176,7 +177,7 @@ export const photoService = {
   },
   updatePhotoInfo: (
     photoId: number,
-    newPhotoInfo: Partial<FullPhoto>,
+    newPhotoInfo: PhotoUpdateFields,
     token: string
   ) => {
     return http.patch<{ status: number; message: string }>(

@@ -59,6 +59,13 @@ export interface PhotoGeoData {
   latitude: number | null;
   longitude: number | null;
 }
+
+/** PATCH /api/photos/{photoId}가 받는 수정 가능 필드. 서버는 비어 있지 않은 필드만 바꾼다. */
+export interface PhotoUpdateFields {
+  takenAt?: string;
+  latitude?: number;
+  longitude?: number;
+}
 export interface PhotoMarkerData extends PhotoGeoData {
   photoId: number;
   thumbnailUrl: string;
