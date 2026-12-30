@@ -95,6 +95,15 @@
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
 }
 
+/* 전체화면 사진 모드 배경: 시트 라운드 밖·사진 아래가 회색 body가 아니라 검정이게
+   화면 전체를 감싼다. (z-index 음수는 조상 배경에 묻힐 수 있어 래퍼로 처리) */
+.fullPhotoScreen {
+  position: fixed;
+  inset: 0;
+  background: #000000;
+  overflow: hidden;
+}
+
 .photo {
   display: block;
   width: 100%;

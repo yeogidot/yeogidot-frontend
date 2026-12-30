@@ -1,0 +1,79 @@
+/* 시안 3414:258 — 검색 필드 #f8f9ff + 보더 #dfe9fc, 후보 행 흰 배경 + 보더 #dfe9fc */
+.searchField {
+  margin-top: 16px;
+  height: 48px;
+  border-radius: 12px;
+  background: #f8f9ff;
+  border: 1px solid #dfe9fc;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+}
+
+.searchInput {
+  width: 100%;
+  border: none;
+  background: transparent;
+  outline: none;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 24px;
+  color: #121c2a;
+}
+
+.searchInput::placeholder {
+  font-weight: 400;
+  color: #737686;
+}
+
+.list {
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.item {
+  width: 100%;
+  min-height: 56px;
+  border-radius: 12px;
+  border: 1px solid #dfe9fc;
+  background: #ffffff;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 14px;
+  margin: 0;
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.name {
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 22px;
+  color: #121c2a;
+  white-space: nowrap;
+}
+
+.address {
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 18px;
+  color: #737686;
+  text-align: right;
+}
+
+.empty {
+  margin: 16px 0 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: #737686;
+}

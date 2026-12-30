@@ -1,0 +1,35 @@
+/* 사진 전체화면·위치 검색 바텀시안(3402:181, 3414:258) 기준.
+   시트 배경/라운드/그림자, backdrop 디밍색은 라이브러리 인라인 styles보다 우선해야
+   하므로 BottomSheet.tsx의 style prop으로 지정한다. */
+.header {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.handle {
+  width: 36px;
+  height: 4px;
+  border-radius: 9999px;
+  background: #e5e7eb;
+}
+
+.content {
+  overflow: hidden;
+}
+
+.inner {
+  display: flex;
+  flex-direction: column;
+  padding: 0 16px 24px;
+  box-sizing: border-box;
+}
+
+.title {
+  margin: 8px 0 0;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 24px;
+  letter-spacing: 0;
+  color: #121c2a;
+}

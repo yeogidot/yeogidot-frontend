@@ -17,17 +17,15 @@ const convertTravelToTravelInfo = (travel: FullTravel) => {
       })
       .flat()
       .map(({ photoId, takenAt, longitude, latitude, url }) => {
+        const GPSCoordinates =
+          latitude && longitude ? { latitude, longitude } : null;
         return {
           id: photoId as number,
           date: takenAt ?? null,
           originalDate: takenAt ?? null,
-          GPSCoordinates:
-            latitude && longitude
-              ? {
-                  longitude: longitude,
-                  latitude: latitude,
-                }
-              : null,
+          GPSCoordinates,
+          // 위치도 촬영 날짜와 같은 방식으로 변경분만 사진 PATCH로 저장한다. (JIH-64)
+          originalGPSCoordinates: GPSCoordinates ? { ...GPSCoordinates } : null,
           url: url as string,
           link: 'photo',
           file: new File([], ''),

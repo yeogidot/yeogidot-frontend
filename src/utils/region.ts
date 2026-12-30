@@ -27,3 +27,14 @@ export const formatCardRegion = (region: string) => {
   }
   return [first.replace(CITY_SUFFIX, ''), ...districts].join(' ');
 };
+
+/**
+ * 전체 주소에서 광역/기초 단위까지만 남긴다.
+ * 예: '부산 수영구 광안해변로 219' -> '부산 수영구'
+ * (시군구 앞 두 토큰만 formatCardRegion에 통과시킨다)
+ */
+export const formatPlaceAddress = (address: string) => {
+  const tokens = address.trim().split(/\s+/).slice(0, 2);
+  if (tokens.length === 0) return '';
+  return formatCardRegion(tokens.join(' '));
+};
