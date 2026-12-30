@@ -44,3 +44,20 @@ export const isoToDatetimeLocal = (ISOString: string) => {
 export const datetimeLocalToIso = (local: string) => {
   return local.length === 16 ? `${local}:00` : local;
 };
+
+/**
+ * 두 시각 문자열이 표기가 달라도 같은 순간이면 true.
+ * 서버(`2026-01-01T10:00:00`)와 datetime-local 라운드트립(`2026-01-01T10:00`)처럼
+ * 문자열은 달라도 변경으로 보지 않아야 할 비교에 쓴다.
+ */
+export const isSameInstant = (
+  value: string,
+  baseline: string | null | undefined
+) => {
+  if (baseline == null) return false;
+  if (value === baseline) return true;
+  const time = new Date(value).getTime();
+  const baselineTime = new Date(baseline).getTime();
+  if (Number.isNaN(time) || Number.isNaN(baselineTime)) return false;
+  return time === baselineTime;
+};

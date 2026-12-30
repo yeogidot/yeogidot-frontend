@@ -9,6 +9,8 @@ const {
   updatePhotoComment,
   deletePhotoComment,
   deletePhoto,
+  updatePhotoTakenTime,
+  updatePhotoInfo,
 } = vi.hoisted(() => ({
   getTravel: vi.fn(),
   getMe: vi.fn(),
@@ -16,6 +18,8 @@ const {
   updatePhotoComment: vi.fn(),
   deletePhotoComment: vi.fn(),
   deletePhoto: vi.fn(),
+  updatePhotoTakenTime: vi.fn(),
+  updatePhotoInfo: vi.fn(),
 }));
 
 vi.mock('src/apis/services/travel', () => ({
@@ -32,6 +36,8 @@ vi.mock('src/apis/services/photo', () => ({
     updatePhotoComment,
     deletePhotoComment,
     deletePhoto,
+    updatePhotoTakenTime,
+    updatePhotoInfo,
   },
 }));
 
@@ -117,6 +123,19 @@ function travelWithComments(comments: Comment[]) {
   };
 }
 
+function travelWithPhoto(overrides: Record<string, unknown>) {
+  return {
+    ...travelResponse,
+    data: {
+      ...travelResponse.data,
+      days: travelResponse.data.days.map(day => ({
+        ...day,
+        photos: day.photos.map(photo => ({ ...photo, ...overrides })),
+      })),
+    },
+  };
+}
+
 async function renderPhotoCommentPage() {
   return render(
     <MemoryRouter initialEntries={['/travel/1/photos/10/travel-photo-comment']}>
@@ -148,6 +167,8 @@ describe('TravelPhotoComment', () => {
     });
     deletePhotoComment.mockReset().mockResolvedValue({ status: 200 });
     deletePhoto.mockReset().mockResolvedValue({ status: 200 });
+    updatePhotoTakenTime.mockReset().mockResolvedValue({ status: 200 });
+    updatePhotoInfo.mockReset().mockResolvedValue({ status: 200 });
   });
 
   it('shows all photo comments and only offers editing for the current user', async () => {
@@ -293,5 +314,31 @@ describe('TravelPhotoComment', () => {
     await expect
       .element(screen.getByText('노을이 예쁘다!'))
       .not.toBeInTheDocument();
+  });
+
+  it('촬영 날짜가 없는 사진에서 생성일 표시 그대로 적용하면 촬영 날짜를 저장하지 않는다', async () => {
+    getTravel.mockResolvedValue(
+      travelWithPhoto({ takenAt: null, createdDate: '2026-10-11T17:42:00' })
+    );
+
+    const screen = await renderPhotoCommentPage();
+    await screen.getByRole('button', { name: '전체화면 보기' }).click();
+    await screen.getByRole('button', { name: '적용' }).click();
+
+    expect(updatePhotoTakenTime).not.toHaveBeenCalled();
+  });
+
+  it('표기가 다를 뿐 같은 시각의 촬영 날짜는 변경으로 보지 않는다', async () => {
+    // 시트는 datetime-local 왕복으로 "2026-10-11T17:42:00"을 그대로 유지하지만,
+    // 서버 값과 초 단위 표기가 달라 같은 시각인 경우에도 저장하면 안 된다.
+    getTravel.mockResolvedValue(
+      travelWithPhoto({ takenAt: '2026-10-11T17:42:00.000Z' })
+    );
+
+    const screen = await renderPhotoCommentPage();
+    await screen.getByRole('button', { name: '전체화면 보기' }).click();
+    await screen.getByRole('button', { name: '적용' }).click();
+
+    expect(updatePhotoTakenTime).not.toHaveBeenCalled();
   });
 });

@@ -14,6 +14,7 @@ import type { DatedPhotoData, FullPhoto } from '../../types/photo.type';
 import { authService } from 'src/apis/services/auth';
 import { photoService } from 'src/apis/services/photo';
 import { travelService } from 'src/apis/services/travel';
+import { isSameInstant } from '@utils/date';
 import { useApi } from 'src/hooks/api';
 import useModal from '@hooks/useModal';
 import classes from './TravelPhotoComment.module.css';
@@ -137,6 +138,13 @@ export default function TravelPhotoComment() {
 
   const handleBackClick = () => navigate(-1);
 
+  /**
+   * 시트에 넘기는 초기 촬영 시각. 촬영 날짜가 없으면 생성일로 채워 표시한다.
+   * 저장 판단도 이 초기값 기준으로 해야, 위치만 수정하고 적용했을 때
+   * 표시만 했던 생성일이 촬영 날짜로 저장되지 않는다.
+   */
+  const metaSheetInitialTakenAt = photo?.takenAt ?? photo?.createdDate ?? null;
+
   const handleDeletePhoto = async () => {
     const token = localStorage.getItem('accessToken');
     if (!token || !photoId) return;
@@ -175,7 +183,10 @@ export default function TravelPhotoComment() {
 
     setIsSavingMeta(true);
     try {
-      if (changes.takenAt !== (photo?.takenAt ?? '')) {
+      if (
+        changes.takenAt &&
+        !isSameInstant(changes.takenAt, metaSheetInitialTakenAt)
+      ) {
         await photoService.updatePhotoTakenTime(
           Number(photoId),
           changes.takenAt,
@@ -328,7 +339,7 @@ export default function TravelPhotoComment() {
           heightVar="--photo-meta-sheet-height"
           onClose={() => setIsFullPhoto(false)}
           applying={isSavingMeta}
-          initialTakenAt={photo.takenAt ?? photo.createdDate ?? null}
+          initialTakenAt={metaSheetInitialTakenAt}
           initialPlace={
             photo.region && photo.latitude != null && photo.longitude != null
               ? {

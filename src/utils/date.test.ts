@@ -3,6 +3,7 @@ import {
   convertISOToKorean,
   datetimeLocalToIso,
   formatDatetimeDot,
+  isSameInstant,
   isoToDatetimeLocal,
 } from './date';
 
@@ -30,5 +31,25 @@ describe('datetime-local 변환', () => {
     const value = '2026-10-11T14:30:00';
     expect(formatDatetimeDot(value)).toBe('2026.10.11 14:30');
     expect(convertISOToKorean(value)).toContain('14시 30분');
+  });
+});
+
+describe('isSameInstant', () => {
+  it('초 단위 표기가 달라도 같은 시각이면 true다', () => {
+    expect(isSameInstant('2026-01-01T10:00', '2026-01-01T10:00:00')).toBe(true);
+  });
+
+  it('문자열이 완전히 같으면 즉시 true다', () => {
+    expect(isSameInstant('X', 'X')).toBe(true);
+  });
+
+  it('기준값이 없거나 시각이 다르면 false다', () => {
+    expect(isSameInstant('2026-01-01T10:00', null)).toBe(false);
+    expect(isSameInstant('2026-01-01T10:00', undefined)).toBe(false);
+    expect(isSameInstant('2026-01-01T10:00', '2026-01-01T10:01')).toBe(false);
+  });
+
+  it('유효하지 않은 시각은 같은 시각으로 보지 않는다', () => {
+    expect(isSameInstant('not-a-date', 'also-not-a-date')).toBe(false);
   });
 });
