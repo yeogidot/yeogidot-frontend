@@ -17,7 +17,10 @@ interface Props {
   isOpen: boolean;
   /** 시트의 닫힘(드래그·배경 탭)과 취소 버튼이 같은 동작을 하도록 한다. */
   onClose: () => void;
-  onApply: (changes: { takenAt: string; place: PlaceSuggestion | null }) => void;
+  onApply: (changes: {
+    takenAt: string | null;
+    place: PlaceSuggestion | null;
+  }) => void;
   /** 서버/로컬에 저장된 ISO 촬영 시각 */
   initialTakenAt: string | null;
   /** 이미 선택된 위치가 있으면 표시용 초기값 */
@@ -135,7 +138,9 @@ export default function PhotoMetaSheet({
               <LocationIcon className={classes.icon} />
               <span className={classes.selectorText}>
                 <span className={classes.label}>위치</span>
-                <span className={place ? classes.value : classes.valuePlaceholder}>
+                <span
+                  className={place ? classes.value : classes.valuePlaceholder}
+                >
                   {place
                     ? formatPlaceAddress(place.address) || place.name
                     : '위치 정보 없음 — 눌러서 추가'}
@@ -159,9 +164,10 @@ export default function PhotoMetaSheet({
             type="button"
             className={`${classes.button} ${classes.applyButton}`}
             onClick={() => {
-              if (takenAt) onApply({ takenAt, place });
+              // 날짜가 없어도 위치 선택만으로도 저장할 수 있게 한다. (JIH-64)
+              if (takenAt || place) onApply({ takenAt, place });
             }}
-            disabled={applying || !takenAt}
+            disabled={applying || (!takenAt && !place)}
           >
             {applying ? '적용 중…' : '적용'}
           </button>

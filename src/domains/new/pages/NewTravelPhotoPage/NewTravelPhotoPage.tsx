@@ -17,7 +17,7 @@ export default function FullPhotoPage() {
   const { travel, setTravel } = useTravel();
   const applyPhotoMeta = (
     photoId: number | string,
-    changes: { takenAt: string; place: PlaceSuggestion | null }
+    changes: { takenAt: string | null; place: PlaceSuggestion | null }
   ) => {
     setTravel(travel => ({
       ...travel,
@@ -25,7 +25,7 @@ export default function FullPhotoPage() {
         currentPhoto.id === photoId
           ? {
               ...currentPhoto,
-              date: changes.takenAt,
+              date: changes.takenAt ?? currentPhoto.date,
               GPSCoordinates: changes.place
                 ? {
                     latitude: changes.place.latitude,

@@ -175,7 +175,7 @@ export default function TravelPhotoComment() {
   };
 
   const handleMetaApply = async (changes: {
-    takenAt: string;
+    takenAt: string | null;
     place: PlaceSuggestion | null;
   }) => {
     const token = localStorage.getItem('accessToken');
