@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import BottomSheet from '@components/BottomSheet/BottomSheet';
-import { locationService } from 'src/apis/services/location';
+import {
+  LOCATION_QUERY_MAX_LENGTH,
+  locationService,
+} from 'src/apis/services/location';
 import type { PlaceSuggestion } from '../../../domains/travel/types/location.type';
 import classes from './LocationSearchSheet.module.css';
 
@@ -12,9 +15,14 @@ interface Props {
   zIndex?: number;
 }
 
+/** 서버 검색이므로 키 입력마다 호출하지 않도록 짧게 묶는다. */
+const DEBOUNCE_MS = 300;
+
+type SearchStatus = 'idle' | 'loading' | 'done' | 'error';
+
 /**
  * 위치 검색 바텀시안(3414:258) 구현.
- * 장소 검색 API가 없어 후보는 locationService의 더미 데이터로 필터링한다.
+ * 후보는 `GET /api/places/search`(정확도순 최대 15건)로 검색한다.
  */
 export default function LocationSearchSheet({
   isOpen,
@@ -24,21 +32,79 @@ export default function LocationSearchSheet({
 }: Props) {
   const [query, setQuery] = useState('');
   const [places, setPlaces] = useState<PlaceSuggestion[]>([]);
+  const [status, setStatus] = useState<SearchStatus>('idle');
 
   useEffect(() => {
     if (!isOpen) {
       setQuery('');
       setPlaces([]);
+      setStatus('idle');
+      return;
+    }
+    const q = query.trim();
+    if (!q) {
+      setPlaces([]);
+      setStatus('idle');
       return;
     }
     let cancelled = false;
-    locationService.searchPlaces(query).then(result => {
-      if (!cancelled) setPlaces(result);
-    });
+    setStatus('loading');
+    const timer = setTimeout(() => {
+      const token = localStorage.getItem('accessToken') ?? '';
+      locationService
+        .searchPlaces(q, token)
+        .then(result => {
+          if (cancelled) return;
+          setPlaces(result);
+          setStatus('done');
+        })
+        .catch(() => {
+          // 401·503 등 서버 오류는 재시도 안내로 통일한다(검색어 수정으로 재발동).
+          if (cancelled) return;
+          setPlaces([]);
+          setStatus('error');
+        });
+    }, DEBOUNCE_MS);
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
   }, [isOpen, query]);
+
+  const renderBody = () => {
+    if (status === 'loading') {
+      return <p className={classes.empty}>검색 중...</p>;
+    }
+    if (status === 'error') {
+      return (
+        <p className={classes.empty}>
+          검색에 실패했습니다. 잠시 후 다시 시도해 주세요.
+        </p>
+      );
+    }
+    if (status === 'idle') {
+      return <p className={classes.empty}>검색어를 입력해 주세요.</p>;
+    }
+    if (places.length === 0) {
+      return <p className={classes.empty}>검색 결과가 없습니다.</p>;
+    }
+    return (
+      <ul className={classes.list}>
+        {places.map(place => (
+          <li key={`${place.name}-${place.latitude}-${place.longitude}`}>
+            <button
+              type="button"
+              className={classes.item}
+              onClick={() => onSelect(place)}
+            >
+              <span className={classes.name}>{place.name}</span>
+              <span className={classes.address}>{place.address}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    );
+  };
 
   return (
     <BottomSheet
@@ -61,28 +127,12 @@ export default function LocationSearchSheet({
           inputMode="search"
           placeholder="장소를 입력하세요"
           value={query}
+          maxLength={LOCATION_QUERY_MAX_LENGTH}
           onChange={event => setQuery(event.currentTarget.value)}
           aria-label="장소 검색"
         />
       </div>
-      {places.length === 0 ? (
-        <p className={classes.empty}>검색 결과가 없습니다.</p>
-      ) : (
-        <ul className={classes.list}>
-          {places.map(place => (
-            <li key={`${place.name}-${place.latitude}-${place.longitude}`}>
-              <button
-                type="button"
-                className={classes.item}
-                onClick={() => onSelect(place)}
-              >
-                <span className={classes.name}>{place.name}</span>
-                <span className={classes.address}>{place.address}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+      {renderBody()}
     </BottomSheet>
   );
 }
