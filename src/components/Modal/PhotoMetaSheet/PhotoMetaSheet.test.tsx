@@ -2,6 +2,46 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 import PhotoMetaSheet from './PhotoMetaSheet';
 
+/** 장소 검색은 실제 서버 대신 이름·주소 포함 여부로 거르는 스텁을 쓴다. */
+const PLACES = [
+  {
+    name: '광안리해수욕장',
+    address: '부산 수영구 광안해변로 219',
+    latitude: 35.1583,
+    longitude: 129.119,
+  },
+  {
+    name: '광안대교',
+    address: '부산 수영구 동수영로 380',
+    latitude: 35.1396,
+    longitude: 129.1128,
+  },
+  {
+    name: '민락수변공원',
+    address: '부산 수영구 민락동 891',
+    latitude: 35.1616,
+    longitude: 129.1249,
+  },
+];
+
+vi.mock('src/apis/services/location', () => ({
+  LOCATION_QUERY_MAX_LENGTH: 100,
+  locationService: {
+    searchPlaces: vi.fn(async (query: string) =>
+      PLACES.filter(
+        place => place.name.includes(query) || place.address.includes(query)
+      )
+    ),
+  },
+}));
+
+async function openLocationSearch(screen: Awaited<ReturnType<typeof render>>) {
+  await screen.getByRole('button', { name: /위치 정보 없음/ }).click();
+  await expect
+    .element(screen.getByRole('heading', { name: '위치 검색' }))
+    .toBeInTheDocument();
+}
+
 describe('PhotoMetaSheet', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -57,7 +97,8 @@ describe('PhotoMetaSheet', () => {
       />
     );
 
-    await screen.getByRole('button', { name: /위치 정보 없음/ }).click();
+    await openLocationSearch(screen);
+    await screen.getByLabelText('장소 검색').fill('광안리');
     await screen.getByRole('button', { name: /광안리해수욕장/ }).click();
 
     const applyButton = screen.getByRole('button', { name: '적용' });
@@ -66,12 +107,7 @@ describe('PhotoMetaSheet', () => {
 
     expect(onApply).toHaveBeenCalledWith({
       takenAt: null,
-      place: {
-        name: '광안리해수욕장',
-        address: '부산 수영구 광안해변로 219',
-        latitude: 35.1583,
-        longitude: 129.119,
-      },
+      place: PLACES[0],
     });
   });
 
@@ -86,12 +122,13 @@ describe('PhotoMetaSheet', () => {
       />
     );
 
-    await screen.getByRole('button', { name: /위치 정보 없음/ }).click();
-
+    await openLocationSearch(screen);
+    // 서버 검색으로 바뀌어 검색어 없이 후보가 뜨지 않는다
     await expect
-      .element(screen.getByRole('heading', { name: '위치 검색' }))
+      .element(screen.getByText('검색어를 입력해 주세요.'))
       .toBeInTheDocument();
 
+    await screen.getByLabelText('장소 검색').fill('광안리');
     await screen.getByRole('button', { name: /광안리해수욕장/ }).click();
 
     // 첫 시트에는 장소명이 아니라 광역/기초 주소만 표시된다
@@ -101,16 +138,11 @@ describe('PhotoMetaSheet', () => {
 
     expect(onApply).toHaveBeenCalledWith({
       takenAt: '2026-10-11T14:30:00',
-      place: {
-        name: '광안리해수욕장',
-        address: '부산 수영구 광안해변로 219',
-        latitude: 35.1583,
-        longitude: 129.119,
-      },
+      place: PLACES[0],
     });
   });
 
-  it('검색어로 더미 후보를 필터링한다', async () => {
+  it('검색어로 서버 후보를 필터링한다', async () => {
     const screen = await render(
       <PhotoMetaSheet
         isOpen
@@ -120,7 +152,7 @@ describe('PhotoMetaSheet', () => {
       />
     );
 
-    await screen.getByRole('button', { name: /위치 정보 없음/ }).click();
+    await openLocationSearch(screen);
     await screen.getByLabelText('장소 검색').fill('민락');
 
     await expect
@@ -129,5 +161,33 @@ describe('PhotoMetaSheet', () => {
     await expect
       .element(screen.getByRole('button', { name: /광안대교/ }))
       .not.toBeInTheDocument();
+  });
+
+  it('검색 결과가 없으면 빈 상태를, 서버 오류면 재시도 안내를 보여준다', async () => {
+    const { locationService } = await import('src/apis/services/location');
+    const screen = await render(
+      <PhotoMetaSheet
+        isOpen
+        onClose={vi.fn()}
+        onApply={vi.fn()}
+        initialTakenAt="2026-10-11T14:30:00"
+      />
+    );
+
+    // 스텁 필터에 없는 검색어 → 빈 배열 → 결과 없음 안내
+    await openLocationSearch(screen);
+    await screen.getByLabelText('장소 검색').fill('없는장소');
+    await expect
+      .element(screen.getByText('검색 결과가 없습니다.'))
+      .toBeInTheDocument();
+
+    // 서버 오류(503 등) → 재시도 안내
+    vi.mocked(locationService.searchPlaces).mockRejectedValueOnce(
+      new Error('search failed')
+    );
+    await screen.getByLabelText('장소 검색').fill('광안대교');
+    await expect
+      .element(screen.getByText(/검색에 실패했습니다/))
+      .toBeInTheDocument();
   });
 });

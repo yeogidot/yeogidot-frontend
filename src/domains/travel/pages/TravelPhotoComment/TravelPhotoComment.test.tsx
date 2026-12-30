@@ -11,6 +11,7 @@ const {
   deletePhoto,
   updatePhotoTakenTime,
   updatePhotoInfo,
+  searchPlaces,
 } = vi.hoisted(() => ({
   getTravel: vi.fn(),
   getMe: vi.fn(),
@@ -20,10 +21,16 @@ const {
   deletePhoto: vi.fn(),
   updatePhotoTakenTime: vi.fn(),
   updatePhotoInfo: vi.fn(),
+  searchPlaces: vi.fn(),
 }));
 
 vi.mock('src/apis/services/travel', () => ({
   travelService: { getTravel },
+}));
+
+vi.mock('src/apis/services/location', () => ({
+  LOCATION_QUERY_MAX_LENGTH: 100,
+  locationService: { searchPlaces },
 }));
 
 vi.mock('src/apis/services/auth', () => ({
@@ -169,6 +176,19 @@ describe('TravelPhotoComment', () => {
     deletePhoto.mockReset().mockResolvedValue({ status: 200 });
     updatePhotoTakenTime.mockReset().mockResolvedValue({ status: 200 });
     updatePhotoInfo.mockReset().mockResolvedValue({ status: 200 });
+    // 실제 서버 대신 이름·주소 포함 여부로 거르는 스텁 (JIH-64 더미 좌표 유지)
+    searchPlaces.mockReset().mockImplementation(async (query: string) =>
+      [
+        {
+          name: '광안리해수욕장',
+          address: '부산 수영구 광안해변로 219',
+          latitude: 35.1583,
+          longitude: 129.119,
+        },
+      ].filter(
+        place => place.name.includes(query) || place.address.includes(query)
+      )
+    );
   });
 
   it('shows all photo comments and only offers editing for the current user', async () => {
@@ -348,6 +368,8 @@ describe('TravelPhotoComment', () => {
     const screen = await renderPhotoCommentPage();
     await screen.getByRole('button', { name: '전체화면 보기' }).click();
     await screen.getByRole('button', { name: /부산 광안리/ }).click();
+    // 서버 검색 시트는 검색어를 입력해야 후보가 뜬다 (JIH-68)
+    await screen.getByLabelText('장소 검색').fill('광안리');
     await screen.getByRole('button', { name: /광안리해수욕장/ }).click();
     await screen.getByRole('button', { name: '적용' }).click();
 
