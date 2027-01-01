@@ -1,118 +1,428 @@
 .page {
   min-height: 100dvh;
-  padding-top: 56px;
-  background-color: #f8f9ff;
+  background: #f8f9ff;
+  color: #121c2a;
+}
+
+.header {
+  position: fixed;
+  z-index: 10;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: min(100%, 440px);
+  height: 56px;
+  margin-inline: auto;
+  padding-inline: 8px;
+  box-sizing: border-box;
+  background: rgba(248, 249, 255, 0.85);
+  box-shadow: 0 1px 8px rgba(0, 0, 0, 0.04);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+}
+
+.headerLeft {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.header h1 {
+  margin: 0;
+  color: #182230;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 22px;
+  letter-spacing: -0.5px;
+}
+
+.backButton {
+  display: flex;
+  flex: 0 0 auto;
+  justify-content: center;
+  align-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  color: #121c2a;
+  cursor: pointer;
+}
+
+.backButton svg {
+  width: 24px;
+  height: 24px;
 }
 
 .content {
   display: flex;
   flex-direction: column;
   gap: 24px;
-  padding: 8px 16px 24px;
+  width: min(100%, 440px);
+  margin-inline: auto;
+  padding: 72px 16px calc(96px + env(safe-area-inset-bottom, 0px));
   box-sizing: border-box;
 }
 
-/* 하단 앱 실행 배너에 가리는 콘텐츠를 줄이는 여백 */
+/* 하단 앱 실행 배너가 코멘트 입력창과 겹치지 않게 입력창을 들어 올린다.
+   배너 실측 높이(패딩 16px * 2 + 콘텐츠 41px + 테두리 1px)를 기준으로 한다. */
+.withBanner .commentComposer {
+  bottom: 74px;
+}
+
 .withBanner .content {
-  padding-bottom: 96px;
+  padding-bottom: calc(170px + env(safe-area-inset-bottom, 0px));
 }
 
-/* ===== 사진 ===== */
-.photoCard {
+.photoSection {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
   width: 100%;
-  aspect-ratio: 1 / 1;
-  max-height: 420px;
-  padding: 0;
-  border: 1px solid #f3f4f6;
-  border-radius: 12px;
-  background-color: #e6eeff;
-  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-  overflow: hidden;
-  cursor: pointer;
 }
 
-.photoCard img {
+.photoFrame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 358 / 300;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #dfe9fc;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+/* 전체화면 사진 모드 배경: 사진 아래가 회색 body가 아니라 검정이게 화면 전체를 감싼다. */
+.fullPhotoScreen {
+  position: fixed;
+  inset: 0;
+  background: #000000;
+  overflow: hidden;
+}
+
+.photo {
   display: block;
   width: 100%;
   height: 100%;
+  border-radius: inherit;
   object-fit: cover;
+  cursor: zoom-in;
 }
 
-/* 전체 사진 보기 화면의 뒤로가기 */
-.fullPhotoBack {
+.photoGradient {
   position: absolute;
-  top: 59px;
-  left: 8px;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    to top,
+    rgba(18, 28, 42, 0.4),
+    rgba(18, 28, 42, 0) 50%
+  );
+  pointer-events: none;
 }
 
-/* ===== 사진 메타 정보 ===== */
-.photoMeta {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.metaDate {
+.fullscreenButton {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: rgba(248, 249, 255, 0.9);
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1),
+    0 2px 4px -2px rgba(0, 0, 0, 0.1);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: #121c2a;
+  font: inherit;
   font-size: 16px;
-  line-height: 24px;
-  color: #585f67;
+  font-weight: 500;
+  cursor: pointer;
 }
 
-.region {
+.photoMetadata {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 4px;
-  color: #434655;
+  min-height: 24px;
+  padding-inline: 4px;
+  color: #585f67;
   font-size: 16px;
   line-height: 24px;
 }
 
-.regionIcon {
-  width: 20px;
-  height: 20px;
+.metadataItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.clockIcon {
+  position: relative;
+  width: 16px;
+  height: 16px;
   flex: 0 0 auto;
-  color: #2563eb;
-}
-
-/* ===== 코멘트 (읽기 전용) ===== */
-.commentSection {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-}
-
-.commentBody {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  min-height: 90px;
-  border-left: 1.5px solid rgba(147, 197, 253, 0.8);
-  padding-left: 16px;
+  border: 1.5px solid #585f67;
+  border-radius: 50%;
   box-sizing: border-box;
 }
 
-.commentText {
+.clockIcon::before,
+.clockIcon::after {
+  position: absolute;
+  top: 3px;
+  left: 6px;
+  width: 1.5px;
+  content: '';
+  background: #585f67;
+  transform-origin: bottom;
+}
+
+.clockIcon::before {
+  height: 4px;
+}
+
+.clockIcon::after {
+  height: 3px;
+  transform: rotate(125deg);
+}
+
+.locationIcon {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  color: #585f67;
+}
+
+.metadataDivider {
+  padding-inline: 4px;
+  color: #c3c6d7;
+}
+
+.commentSection {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.commentsTitle {
   margin: 0;
-  color: #182230;
-  font-size: 18px;
-  font-weight: 400;
-  line-height: 30px;
-  word-break: keep-all;
+  color: #121c2a;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 24px;
+}
+
+.commentList {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.commentCard {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 14px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.05);
+}
+
+.avatar {
+  display: flex;
+  flex: 0 0 36px;
+  justify-content: center;
+  align-items: center;
+  width: 36px;
+  height: 36px;
+  overflow: hidden;
+  border-radius: 50%;
+  color: #121c2a;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.commentBody {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.commentMeta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 22px;
+}
+
+.nickname {
+  overflow: hidden;
+  color: #121c2a;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 22px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.editCommentButton,
+.deleteCommentButton {
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.editCommentButton {
+  color: #2563eb;
+}
+
+.deleteCommentButton {
+  color: #737686;
+}
+
+.commentActions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 0 auto;
+}
+
+.commentContent {
+  margin: 2px 0 0;
+  color: #121c2a;
+  font-size: 15px;
+  line-height: 24px;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
 
-.emptyComment {
+.emptyComments {
   margin: 0;
-  color: #596579;
-  font-size: 18px;
-  line-height: 30px;
+  padding: 14px;
+  border-radius: 10px;
+  background: #fff;
+  color: #737686;
+  font-size: 15px;
+  line-height: 24px;
+  text-align: center;
 }
 
-/* ===== 로딩·빈 상태 ===== */
-.stateText {
-  margin: 100px 16px;
-  text-align: center;
+.commentComposer {
+  position: fixed;
+  z-index: 10;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: min(100%, 440px);
+  margin-inline: auto;
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+  box-sizing: border-box;
+  background: rgba(248, 249, 255, 0.85);
+  box-shadow: 0 -1px 8px rgba(0, 0, 0, 0.04);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+}
+
+.commentInput {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 44px;
+  padding: 10px 16px;
+  box-sizing: border-box;
+  border: 1px solid #e4e7ee;
+  border-radius: 22px;
+  outline: none;
+  background: #fff;
+  color: #121c2a;
+  font: inherit;
+  font-size: 15px;
+  line-height: 24px;
+}
+
+.commentInput::placeholder {
+  color: #9aa0ac;
+}
+
+.commentInput:focus-visible {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.12);
+}
+
+.sendButton {
+  display: flex;
+  flex: 0 0 44px;
+  justify-content: center;
+  align-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #2563eb;
+  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.3);
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.sendButton svg {
+  width: 22px;
+  height: 22px;
+}
+
+.sendButton:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.savingDot {
+  width: 12px;
+  height: 12px;
+  border: 2px solid rgba(255, 255, 255, 0.45);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.fullPhotoBack {
+  position: absolute;
+  z-index: 10;
+  top: 59px;
+  left: 8px;
+}
+
+.state {
+  padding: 100px 16px;
+  color: #737686;
   font-size: 16px;
-  color: #434655;
+  line-height: 24px;
+  text-align: center;
 }

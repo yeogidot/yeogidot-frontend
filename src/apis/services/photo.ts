@@ -141,13 +141,13 @@ export const photoService = {
   writePhotoComment: (
     photoId: number,
     content: string,
-    token: string,
+    token: string | null,
     shareToken?: string
   ) => {
     return http.post<{ commentId: number; cmentId: number; message: string }>(
       `/api/photos/${photoId}/comments`,
       { content, ...(shareToken ? { shareToken } : {}) },
-      token
+      token ?? undefined
     );
   },
   updatePhotoComment: (
