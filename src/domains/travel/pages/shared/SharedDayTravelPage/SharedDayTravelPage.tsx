@@ -1,16 +1,15 @@
 import { useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAppScheme } from 'src/hooks/useAppScheme';
+import AppBar from '@components/AppBar/AppBar';
 import AppLaunchBanner from '@components/AppLaunchBanner/AppLaunchBanner';
-import classes from './SharedDayTravelPage.module.css';
-import BackButton from '@components/Buttons/BackButton/GrayBackButton/GrayBackButton.tsx';
-import BackgroundMap from '../../../components/Map/Map.tsx';
-import PhotoMarker from '../../../components/Map/PhotoMarker.tsx';
+import ErrorPage from '@components/ErrorPage/ErrorPage';
+import LocationIcon from '@assets/icons/location-on.svg?react';
 import { travelService } from 'src/apis/services/travel';
 import { useApi } from 'src/hooks/api';
-import ErrorPage from '@components/ErrorPage/ErrorPage.tsx';
-
-const MAP_CENTER_LATITUDE_OFFSET = 0.007;
+import { formatDateDot } from '@utils/date';
+import { formatCardRegion } from '@utils/region';
+import classes from './SharedDayTravelPage.module.css';
 
 export default function SharedDayTravelPage() {
   const navigate = useNavigate();
@@ -31,31 +30,51 @@ export default function SharedDayTravelPage() {
     }
   }, [shareToken, fetchSharedTravel]);
 
-  if (travelLoading) return <div>Loading...</div>;
+  if (travelLoading)
+    return (
+      <div className={classes.page}>
+        <p className={classes.stateText}>불러오는 중...</p>
+      </div>
+    );
   if (travelError)
     return <ErrorPage status={travelStatus} message={travelError} />;
-  if (!travel) return <div>여행 데이터를 찾을 수 없습니다.</div>;
+  if (!travel)
+    return (
+      <div className={classes.page}>
+        <p className={classes.stateText}>여행 데이터를 찾을 수 없습니다.</p>
+      </div>
+    );
 
-  const dayNumber = Number(day);
-  const dayTravel = travel.days.find(d => d.dayNumber === dayNumber);
+  const dayTravel = travel.days.find(item => item.dayNumber === Number(day));
+  if (!dayTravel)
+    return (
+      <div className={classes.page}>
+        <p className={classes.stateText}>해당 일차의 여행 데이터가 없습니다.</p>
+      </div>
+    );
 
-  if (!dayTravel) return <div>해당 일차의 여행 데이터가 없습니다.</div>;
+  const photos = [...(dayTravel.photos ?? [])].sort((first, second) => {
+    if (!first.takenAt && !second.takenAt) return 0;
+    if (!first.takenAt) return 1;
+    if (!second.takenAt) return -1;
+    return (
+      new Date(first.takenAt).getTime() - new Date(second.takenAt).getTime()
+    );
+  });
 
-  const safePhotos = dayTravel.photos || [];
-  const validPhotos = safePhotos.filter(
-    p => p.url && p.latitude !== undefined && p.longitude !== undefined
-  );
-  const latestPhoto = validPhotos.length > 0 ? validPhotos[0] : null;
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // 기존 공유 API 응답의 일기 필드 변형(diaryContent/문자열)을 안전하게 처리한다.
+  const diaryData = dayTravel.diary as
+    | { content?: string | null; diaryContent?: string | null }
+    | string
+    | null;
   const dailyComment =
-    dayTravel.diary?.content ||
-    (dayTravel as any).diaryContent ||
-    (typeof dayTravel.diary === 'string' ? dayTravel.diary : undefined);
-  const noComment = '아직 여행일기가 없습니다.';
+    typeof diaryData === 'string'
+      ? diaryData.trim()
+      : diaryData?.content?.trim() || diaryData?.diaryContent?.trim() || '';
 
   const handleBackClick = () => navigate(-1);
-  const handlePhotoClick = (photoId: string | number) => {
+
+  const handlePhotoClick = (photoId: number) => {
     navigate(`/share/${shareToken}/photos/${photoId}/comment`, {
       viewTransition: true,
       state: { forward: true },
@@ -63,80 +82,75 @@ export default function SharedDayTravelPage() {
   };
 
   return (
-    <div className={classes.container}>
-      <BackgroundMap
-        position={
-          latestPhoto?.latitude !== undefined &&
-          latestPhoto?.longitude !== undefined
-            ? {
-                lat:
-                  (latestPhoto.latitude as number) - MAP_CENTER_LATITUDE_OFFSET,
-                lng: latestPhoto.longitude as number,
-              }
-            : undefined
-        }
-      >
-        {validPhotos.map((p, idx) => (
-          <PhotoMarker
-            key={idx}
-            photoUrl={p.url!}
-            position={{ lat: p.latitude!, lng: p.longitude! }}
-            onClick={() => p.photoId && handlePhotoClick(p.photoId)}
-          />
-        ))}
-      </BackgroundMap>
+    <div className={`${classes.page} ${isMobile ? classes.withBanner : ''}`}>
+      <AppBar title="일차별 기록" onBack={handleBackClick} />
 
-      <div className={classes.backButton}>
-        <BackButton onClick={handleBackClick} />
-      </div>
+      <main className={classes.content}>
+        <section className={classes.dayHeading} aria-label="일차 정보">
+          <h2>
+            {dayTravel.dayNumber}일차 · {formatDateDot(dayTravel.date)}
+          </h2>
+          {dayTravel.dayRegion && (
+            <div className={classes.region}>
+              <LocationIcon className={classes.regionIcon} aria-hidden="true" />
+              <span>{formatCardRegion(dayTravel.dayRegion)}</span>
+            </div>
+          )}
+        </section>
 
-      <div className={classes.panel}>
-        <div className={classes.headerRow}>
-          <div className={classes.header}>
-            <h1>
-              {travel.title.length > 10
-                ? travel.title.slice(0, 10) + '...'
-                : travel.title}
-            </h1>
-            <h2>{day}일차</h2>
+        <section className={classes.diarySection} aria-label="여행일기">
+          <div className={classes.diaryBody}>
+            {dailyComment ? (
+              <p className={classes.diaryText}>{dailyComment}</p>
+            ) : (
+              <p className={classes.emptyDiary}>아직 여행일기가 없습니다.</p>
+            )}
           </div>
-        </div>
+        </section>
 
-        <div className={classes.travelInformation}>
-          <div>{dayTravel.dayRegion}</div>
-          <div>{dayTravel.date}</div>
-          <h3>{day}일차 여행일기</h3>
-
-          <div className={classes.dayTravelRow}>
-            <div
-              className={`${classes.dailyCommentBox} ${!dailyComment ? classes.noComment : ''}`}
-            >
-              {dailyComment ? dailyComment : noComment}
-            </div>
-
-            <div className={classes.dayTravelLocation}>
-              <h3>{dayTravel.dayRegion}</h3>
-            </div>
-
-            <div className={classes.dayTravelPhoto}>
-              {safePhotos.map((photo, index) => {
-                const currentPhotoId = photo.photoId ?? (photo as any).id;
-                return (
+        <section className={classes.timeline} aria-labelledby="timeline-title">
+          <h2 id="timeline-title" className={classes.timelineTitle}>
+            타임라인 사진
+          </h2>
+          {photos.length > 0 ? (
+            <div className={classes.photoGrid}>
+              {photos.map((photo, index) => {
+                const image = (
                   <img
-                    key={`${currentPhotoId}-${index}`}
                     src={photo.url}
-                    alt={`여행 사진 ${index + 1}`}
-                    onClick={() =>
-                      currentPhotoId && handlePhotoClick(currentPhotoId)
-                    }
-                    className={classes.clickablePhoto}
+                    alt={`${dayTravel.dayNumber}일차 사진 ${index + 1}`}
+                    loading="lazy"
+                    draggable={false}
                   />
+                );
+
+                return (
+                  <article
+                    className={classes.photoCard}
+                    key={photo.photoId ?? `${dayTravel.dayId}-${index}`}
+                  >
+                    {photo.photoId ? (
+                      <button
+                        type="button"
+                        className={classes.photoButton}
+                        onClick={() => handlePhotoClick(photo.photoId!)}
+                        aria-label={`${dayTravel.dayNumber}일차 사진 ${index + 1} 보기`}
+                      >
+                        {image}
+                      </button>
+                    ) : (
+                      <div className={classes.photoImage}>{image}</div>
+                    )}
+                  </article>
                 );
               })}
             </div>
-          </div>
-        </div>
-      </div>
+          ) : (
+            <p className={classes.emptyPhotos}>등록된 사진이 없습니다.</p>
+          )}
+        </section>
+      </main>
+
       {isMobile && <AppLaunchBanner onAppLaunch={launchAppScheme} />}
     </div>
   );

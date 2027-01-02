@@ -525,6 +525,9 @@ export default function TravelPhotoComment() {
         />
         <button
           type="submit"
+          // Safari/iOS는 버튼 탭 시 포커스를 옮기지 않아 blur가 먼저 발생하고,
+          // blur 핸들러가 저장 전에 편집을 취소한다. 탭으로도 포커스를 빼지 않는다.
+          onMouseDown={event => event.preventDefault()}
           className={classes.sendButton}
           disabled={isSubmitting || !commentText.trim()}
           aria-label={

@@ -1,26 +1,94 @@
-import { useEffect, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { FocusEvent, FormEvent } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import ArrowBackIcon from '@assets/icons/arrow-back.svg?react';
+import LocationIcon from '@assets/icons/location-on.svg?react';
+import SendIcon from '@assets/icons/send-rounded.svg?react';
 import { useAppScheme } from 'src/hooks/useAppScheme';
 import AppLaunchBanner from '@components/AppLaunchBanner/AppLaunchBanner';
-import classes from './SharedTravelPhotoComment.module.css';
-import BackButton from '@components/Buttons/BackButton/GrayBackButton/GrayBackButton';
+import DeleteConfirmModal from '@components/Modal/DeleteConfirmModal';
+import ErrorPage from '@components/ErrorPage/ErrorPage';
 import FullPhotoLayout from '../../../components/FullPhotoLayout/FullPhotoLayout';
-import type { DatedPhotoData, FullPhoto } from '../../../types/photo.type';
+import { authService } from 'src/apis/services/auth';
+import { photoService } from 'src/apis/services/photo';
 import { travelService } from 'src/apis/services/travel';
 import { useApi } from 'src/hooks/api';
+import useModal from '@hooks/useModal';
+import classes from './SharedTravelPhotoComment.module.css';
+import type { DatedPhotoData, FullPhoto } from '../../../types/photo.type';
+
+const avatarColors = ['#ffd8e4', '#d7e7ff', '#dff3e4', '#ffe9cc'];
+const neutralAvatarColor = '#e8eaf0';
+
+const getAvatarColor = (writerId: number | undefined) =>
+  writerId === undefined
+    ? neutralAvatarColor
+    : avatarColors[Math.abs(writerId) % avatarColors.length];
+
+const getDateTimeParts = (value?: string | null) => {
+  if (!value) return null;
+
+  const hasTimezone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(value);
+  if (hasTimezone) {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return null;
+
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Seoul',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).formatToParts(date);
+    const values = Object.fromEntries(
+      parts.map(part => [part.type, part.value])
+    );
+    return {
+      date: `${values.year}.${values.month}.${values.day}`,
+      time: `${values.hour}:${values.minute}`,
+    };
+  }
+
+  const [date, time] = value.split('T');
+  const [year, month, day] = (date ?? '').split('-');
+  if (!year || !month || !day) return null;
+
+  return {
+    date: `${year}.${month}.${day}`,
+    time: time?.slice(0, 5) ?? '',
+  };
+};
+
+const formatPhotoDateTime = (value?: string | null) => {
+  const parts = getDateTimeParts(value);
+  if (!parts) return '';
+  return parts.time ? `${parts.date} ${parts.time}` : parts.date;
+};
 
 export default function SharedTravelPhotoComment() {
   const { shareToken, photoId } = useParams<{
     shareToken: string;
     photoId: string;
   }>();
-  const [isFullPhoto, setIsFullPhoto] = useState(false);
   const navigate = useNavigate();
   const { isMobile, launchAppScheme } = useAppScheme(shareToken);
+  const commentInputRef = useRef<HTMLInputElement>(null);
+  const [isFullPhoto, setIsFullPhoto] = useState(false);
+  const [commentText, setCommentText] = useState('');
+  const [editingCommentId, setEditingCommentId] = useState<number | null>(null);
+  const [commentToDelete, setCommentToDelete] = useState<number | null>(null);
+  const [currentUserId, setCurrentUserId] = useState<number | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [accessToken] = useState(() => localStorage.getItem('accessToken'));
+  const { openModal, modalElement } = useModal();
+
   const {
     data: travel,
     loading: travelLoading,
     error: travelError,
+    status: travelStatus,
     request: fetchSharedTravel,
   } = useApi(travelService.getSharedTravel);
 
@@ -30,87 +98,340 @@ export default function SharedTravelPhotoComment() {
     }
   }, [shareToken, fetchSharedTravel]);
 
-  // Find the photo and its latest comment
-  let photo: FullPhoto | undefined;
-  if (travel && photoId) {
-    const allPhotos = travel.days.flatMap(day => day.photos as FullPhoto[]);
-    photo = allPhotos.find(p => p.photoId === Number(photoId));
-  }
+  // 로그인한 방문자만 본인 코멘트 수정·삭제를 볼 수 있다.
+  useEffect(() => {
+    if (!accessToken) return;
 
-  if (travelLoading) return <div>Loading...</div>;
-  if (travelError) return <div>Error: {travelError}</div>;
-  if (!travel || !photo) return <div>데이터를 찾을 수 없습니다.</div>;
+    authService
+      .getMe(accessToken)
+      .then(response => setCurrentUserId(response.data?.userId ?? null))
+      .catch(error => {
+        console.error('Failed to fetch current user:', error);
+      });
+  }, [accessToken]);
 
-  const formatDate = (dateString?: string | null): string => {
-    if (!dateString) return '';
-    return dateString.split('T')[0];
+  const photo = useMemo<Partial<FullPhoto> | undefined>(() => {
+    if (!travel || !photoId) return undefined;
+    return travel.days
+      .flatMap(day => day.photos ?? [])
+      .find(item => item.photoId === Number(photoId));
+  }, [travel, photoId]);
+
+  const comments = useMemo(
+    () =>
+      [...(photo?.comments ?? [])].sort(
+        (first, second) =>
+          new Date(first.createdAt).getTime() -
+          new Date(second.createdAt).getTime()
+      ),
+    [photo?.comments]
+  );
+
+  const handleBackClick = () => navigate(-1);
+
+  const handleEditComment = (commentId: number, content: string) => {
+    setEditingCommentId(commentId);
+    setCommentText(content);
+    requestAnimationFrame(() => commentInputRef.current?.focus());
   };
 
-  const latestComment =
-    photo.comments && photo.comments.length > 0
-      ? [...photo.comments].sort((a, b) => b.commentId - a.commentId)[0]
-      : null;
+  const handleCancelEdit = () => {
+    setEditingCommentId(null);
+    setCommentText('');
+  };
+
+  const handleComposerBlur = (event: FocusEvent<HTMLFormElement>) => {
+    if (editingCommentId === null) return;
+
+    const nextFocused = event.relatedTarget;
+    if (
+      nextFocused instanceof Node &&
+      event.currentTarget.contains(nextFocused)
+    ) {
+      return;
+    }
+
+    handleCancelEdit();
+  };
+
+  const handleDeleteComment = async () => {
+    if (!accessToken || !photoId || !shareToken || commentToDelete === null)
+      return;
+
+    try {
+      await photoService.deletePhotoComment(
+        Number(photoId),
+        commentToDelete,
+        accessToken
+      );
+      if (editingCommentId === commentToDelete) {
+        handleCancelEdit();
+      }
+      setCommentToDelete(null);
+      await fetchSharedTravel(shareToken);
+    } catch (error) {
+      console.error('Failed to delete photo comment:', error);
+      setCommentToDelete(null);
+      openModal({
+        title: '코멘트 삭제 실패',
+        message: '코멘트를 삭제하지 못했습니다. 다시 시도해주세요.',
+      });
+    }
+  };
+
+  const handleSubmitComment = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const content = commentText.trim();
+    if (!shareToken || !photoId || !content || isSubmitting) return;
+
+    setIsSubmitting(true);
+    try {
+      if (editingCommentId !== null && accessToken) {
+        await photoService.updatePhotoComment(
+          Number(photoId),
+          editingCommentId,
+          content,
+          accessToken
+        );
+      } else {
+        // 비로그인 공유 방문자는 shareToken만으로 작성할 수 있다.
+        await photoService.writePhotoComment(
+          Number(photoId),
+          content,
+          accessToken,
+          shareToken
+        );
+      }
+
+      setCommentText('');
+      setEditingCommentId(null);
+      await fetchSharedTravel(shareToken);
+    } catch (error) {
+      console.error('Failed to save photo comment:', error);
+      openModal({
+        title: '코멘트 저장 실패',
+        message: '코멘트를 저장하지 못했습니다. 다시 시도해주세요.',
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  if (travelError) {
+    return <ErrorPage status={travelStatus} message={travelError} />;
+  }
+  if (travelLoading && !travel) {
+    return <div className={classes.state}>불러오는 중...</div>;
+  }
+  if (!photo) {
+    return <div className={classes.state}>사진을 찾을 수 없습니다.</div>;
+  }
 
   const datedPhotoData: DatedPhotoData = {
     id: photo.photoId ?? Number(photoId),
-    url: photo.url || '',
-    date: photo.createdDate || new Date().toISOString(),
+    url: photo.url ?? '',
+    date: photo.createdDate ?? null,
     file: new File([], photo.originalName ?? 'photo'),
     isThumbnail: false,
   };
 
   if (isFullPhoto) {
     return (
-      <FullPhotoLayout photo={datedPhotoData}>
-        <div className={classes.backButtonWrapper} style={{ zIndex: 10 }}>
-          <BackButton onClick={() => setIsFullPhoto(false)} />
-        </div>
-      </FullPhotoLayout>
+      <div className={classes.fullPhotoScreen}>
+        <FullPhotoLayout photo={datedPhotoData}>
+          <div className={classes.fullPhotoBack}>
+            <button
+              type="button"
+              className={classes.backButton}
+              onClick={() => setIsFullPhoto(false)}
+              aria-label="사진 기록으로 돌아가기"
+            >
+              <ArrowBackIcon aria-hidden="true" />
+            </button>
+          </div>
+        </FullPhotoLayout>
+      </div>
     );
   }
 
+  const location = photo.region
+    ? photo.region
+    : typeof photo.latitude === 'number' && typeof photo.longitude === 'number'
+      ? `${photo.latitude}, ${photo.longitude}`
+      : '';
+
   return (
-    <div className={classes.container}>
-      <div className={classes.topPanel}>
-        <div className={classes.dayTravelPhoto}>
-          <img
-            src={photo.url}
-            alt={`여행 사진 ${photoId}`}
-            onClick={() => setIsFullPhoto(true)}
-            style={{ cursor: 'pointer' }}
-          />
-        </div>
-
-        <div className={classes.backButtonWrapper}>
-          <BackButton onClick={() => navigate(-1)} />
-        </div>
-      </div>
-
-      <div className={classes.bottomPanel}>
-        <div className={classes.headerRow}>
-          <h1>코멘트</h1>
-        </div>
-
-        <div className={classes.photoInformation}>
-          <a>{formatDate(photo.takenAt)}</a>
-          <br />
-          {photo.region
-            ? photo.region
-            : photo.latitude && photo.longitude
-              ? `${photo.latitude}, ${photo.longitude}`
-              : ''}
-        </div>
-
-        <div className={classes.textAreaContainer}>
-          <div
-            className={`${classes.commentBox} ${!latestComment ? classes.noComment : ''}`}
+    <div className={`${classes.page} ${isMobile ? classes.withBanner : ''}`}>
+      <header className={classes.header}>
+        <div className={classes.headerLeft}>
+          <button
+            type="button"
+            className={classes.backButton}
+            onClick={handleBackClick}
+            aria-label="뒤로가기"
           >
-            {latestComment
-              ? latestComment.content
-              : '작성된 코멘트가 없습니다.'}
-          </div>
+            <ArrowBackIcon aria-hidden="true" />
+          </button>
+          <h1>사진 기록</h1>
         </div>
-      </div>
+      </header>
+
+      <main className={classes.content}>
+        <section className={classes.photoSection} aria-label="사진">
+          <div className={classes.photoFrame}>
+            <img
+              src={photo.url}
+              alt="여행 사진"
+              className={classes.photo}
+              onClick={() => setIsFullPhoto(true)}
+            />
+            <div className={classes.photoGradient} aria-hidden="true" />
+            <button
+              type="button"
+              className={classes.fullscreenButton}
+              onClick={() => setIsFullPhoto(true)}
+            >
+              전체화면 보기
+            </button>
+          </div>
+          <div className={classes.photoMetadata}>
+            <div className={classes.metadataItem}>
+              <span className={classes.clockIcon} aria-hidden="true" />
+              <time dateTime={photo.takenAt ?? undefined}>
+                {formatPhotoDateTime(photo.takenAt)}
+              </time>
+            </div>
+            {location && (
+              <>
+                <span className={classes.metadataDivider} aria-hidden="true">
+                  ·
+                </span>
+                <div className={classes.metadataItem}>
+                  <LocationIcon
+                    className={classes.locationIcon}
+                    aria-hidden="true"
+                  />
+                  <span>{location}</span>
+                </div>
+              </>
+            )}
+          </div>
+        </section>
+
+        <section
+          className={classes.commentSection}
+          aria-labelledby="shared-comments-title"
+        >
+          <h2 className={classes.commentsTitle} id="shared-comments-title">
+            코멘트 {comments.length}
+          </h2>
+
+          {comments.length > 0 ? (
+            <ul className={classes.commentList}>
+              {comments.map(comment => {
+                const nickname = comment.nickname?.trim() || '사용자';
+                const isOwnComment =
+                  currentUserId !== null && comment.writerId === currentUserId;
+
+                return (
+                  <li className={classes.commentCard} key={comment.commentId}>
+                    <div
+                      className={classes.avatar}
+                      style={{
+                        backgroundColor: getAvatarColor(comment.writerId),
+                      }}
+                      aria-hidden="true"
+                    >
+                      {nickname.slice(0, 1)}
+                    </div>
+                    <div className={classes.commentBody}>
+                      <div className={classes.commentMeta}>
+                        <span className={classes.nickname}>{nickname}</span>
+                        {isOwnComment && (
+                          <div className={classes.commentActions}>
+                            <button
+                              type="button"
+                              className={classes.editCommentButton}
+                              onClick={() =>
+                                handleEditComment(
+                                  comment.commentId,
+                                  comment.content
+                                )
+                              }
+                            >
+                              수정
+                            </button>
+                            <button
+                              type="button"
+                              className={classes.deleteCommentButton}
+                              onClick={() =>
+                                setCommentToDelete(comment.commentId)
+                              }
+                            >
+                              삭제
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                      <p className={classes.commentContent}>
+                        {comment.content}
+                      </p>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className={classes.emptyComments}>아직 코멘트가 없습니다.</p>
+          )}
+        </section>
+      </main>
+
+      <form
+        className={classes.commentComposer}
+        onBlur={handleComposerBlur}
+        onSubmit={handleSubmitComment}
+      >
+        <input
+          ref={commentInputRef}
+          className={classes.commentInput}
+          type="text"
+          value={commentText}
+          onChange={event => setCommentText(event.target.value)}
+          placeholder={
+            editingCommentId === null
+              ? '코멘트를 입력하세요'
+              : '코멘트를 수정하세요'
+          }
+          aria-label="코멘트 입력"
+        />
+        <button
+          type="submit"
+          // Safari/iOS는 버튼 탭 시 포커스를 옮기지 않아 blur가 먼저 발생하고,
+          // blur 핸들러가 저장 전에 편집을 취소한다. 탭으로도 포커스를 빼지 않는다.
+          onMouseDown={event => event.preventDefault()}
+          className={classes.sendButton}
+          disabled={isSubmitting || !commentText.trim()}
+          aria-label={
+            editingCommentId === null ? '코멘트 전송' : '수정 내용 저장'
+          }
+        >
+          {isSubmitting ? (
+            <span className={classes.savingDot} />
+          ) : (
+            <SendIcon aria-hidden="true" />
+          )}
+        </button>
+      </form>
+
+      {commentToDelete !== null && (
+        <DeleteConfirmModal
+          message="코멘트를 정말로 삭제하시겠습니까?"
+          onCancel={() => setCommentToDelete(null)}
+          onConfirm={handleDeleteComment}
+        />
+      )}
+      {modalElement}
       {isMobile && <AppLaunchBanner onAppLaunch={launchAppScheme} />}
     </div>
   );
