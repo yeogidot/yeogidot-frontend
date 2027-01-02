@@ -1,25 +1,34 @@
 import { useEffect, useMemo } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { useAppScheme } from 'src/hooks/useAppScheme';
+import { CustomOverlay } from 'react-naver-maps';
+import classes from './SharedTravelPage.module.css';
 import AppBar from '@components/AppBar/AppBar';
 import AppLaunchBanner from '@components/AppLaunchBanner/AppLaunchBanner';
-import classes from './SharedTravelPage.module.css';
 import BackgroundMap, { type MapBounds } from '../../../components/Map/Map';
-import PhotoMarker from '../../../components/Map/PhotoMarker';
+import MiniMapMarker from '../../../components/Map/MiniMapMarker';
+import ErrorPage from '@components/ErrorPage/ErrorPage';
 import ChevronRightIcon from '@assets/icons/chevron-right.svg?react';
 import { travelService } from 'src/apis/services/travel';
 import { useApi } from 'src/hooks/api';
-import ErrorPage from '@components/ErrorPage/ErrorPage';
+import { useAppScheme } from 'src/hooks/useAppScheme';
 import { formatDateDot } from '@utils/date';
 import { formatCardRegion } from '@utils/region';
 
-const MAP_ZOOM = 13;
+const MINI_MAP_ZOOM = 13;
+
+interface DayMapMarker {
+  dayNumber: number;
+  position: { lat: number; lng: number };
+  photoUrl: string;
+  label: string;
+}
 
 export default function SharedTravelPage() {
   const navigate = useNavigate();
   const { shareToken } = useParams<{ shareToken: string }>();
   const { isMobile, launchAppScheme } = useAppScheme(shareToken);
 
+  // API Hooks
   const {
     data: travel,
     loading: travelLoading,
@@ -34,47 +43,61 @@ export default function SharedTravelPage() {
     }
   }, [shareToken, fetchSharedTravel]);
 
-  // 좌표가 있는 사진 전부를 공유 지도 마커로 사용
-  const locatedPhotos = useMemo(() => {
+  // 일차별로 좌표가 있는 첫 사진을 미니 지도 마커로 사용
+  const dayMarkers = useMemo<DayMapMarker[]>(() => {
     if (!travel) return [];
-    return travel.days.flatMap(day =>
-      (day.photos || []).filter(
-        photo =>
-          photo.url &&
-          typeof photo.latitude === 'number' &&
-          typeof photo.longitude === 'number'
-      )
-    );
+    return travel.days
+      .map(day => {
+        const locatedPhoto = (day.photos || []).find(
+          photo =>
+            photo.url &&
+            typeof photo.latitude === 'number' &&
+            typeof photo.longitude === 'number'
+        );
+        if (!locatedPhoto) return null;
+        return {
+          dayNumber: day.dayNumber,
+          position: {
+            lat: locatedPhoto.latitude as number,
+            lng: locatedPhoto.longitude as number,
+          },
+          photoUrl: locatedPhoto.url as string,
+          label: day.dayRegion
+            ? formatCardRegion(day.dayRegion)
+            : `${day.dayNumber}일차`,
+        };
+      })
+      .filter((marker): marker is DayMapMarker => marker !== null);
   }, [travel]);
 
   const mapCenter = useMemo(() => {
-    if (locatedPhotos.length === 0) return undefined;
-    const latSum = locatedPhotos.reduce(
-      (sum, photo) => sum + (photo.latitude as number),
+    if (dayMarkers.length === 0) return undefined;
+    const latSum = dayMarkers.reduce(
+      (sum, marker) => sum + marker.position.lat,
       0
     );
-    const lngSum = locatedPhotos.reduce(
-      (sum, photo) => sum + (photo.longitude as number),
+    const lngSum = dayMarkers.reduce(
+      (sum, marker) => sum + marker.position.lng,
       0
     );
     return {
-      lat: latSum / locatedPhotos.length,
-      lng: lngSum / locatedPhotos.length,
+      lat: latSum / dayMarkers.length,
+      lng: lngSum / dayMarkers.length,
     };
-  }, [locatedPhotos]);
+  }, [dayMarkers]);
 
   // 마커가 2개 이상이면 전체를 담도록 지도를 확대/축소
   const mapBounds = useMemo<MapBounds | undefined>(() => {
-    if (locatedPhotos.length < 2) return undefined;
-    const latitudes = locatedPhotos.map(photo => photo.latitude as number);
-    const longitudes = locatedPhotos.map(photo => photo.longitude as number);
+    if (dayMarkers.length < 2) return undefined;
+    const latitudes = dayMarkers.map(marker => marker.position.lat);
+    const longitudes = dayMarkers.map(marker => marker.position.lng);
     return {
       south: Math.min(...latitudes),
       north: Math.max(...latitudes),
       west: Math.min(...longitudes),
       east: Math.max(...longitudes),
     };
-  }, [locatedPhotos]);
+  }, [dayMarkers]);
 
   if (travelLoading)
     return (
@@ -91,41 +114,43 @@ export default function SharedTravelPage() {
       </div>
     );
 
-  const handlePhotoClick = (photoId: number) => {
-    navigate(`/share/${shareToken}/photos/${photoId}/comment`, {
+  const handleDayClick = (dayNumber: number) => {
+    navigate(`./${dayNumber}`, {
       viewTransition: true,
       state: { forward: true },
     });
   };
 
+  const handleBackClick = () => navigate(-1);
+
   return (
     <div className={`${classes.page} ${isMobile ? classes.withBanner : ''}`}>
-      <AppBar title="여행 공유" />
+      <AppBar title="여행 상세" onBack={handleBackClick} />
 
       <main className={classes.content}>
-        <section className={classes.mapArea} aria-label="여행지 지도">
-          {locatedPhotos.length > 0 ? (
+        <section className={classes.miniMap} aria-label="여행지 지도">
+          {dayMarkers.length > 0 ? (
             <BackgroundMap
               position={mapCenter}
               bounds={mapBounds}
-              zoom={MAP_ZOOM}
+              zoom={MINI_MAP_ZOOM}
+              draggable={false}
             >
-              {locatedPhotos.map((photo, index) => (
-                <PhotoMarker
-                  key={`${photo.photoId ?? 'photo'}-${index}`}
-                  position={{
-                    lat: photo.latitude as number,
-                    lng: photo.longitude as number,
-                  }}
-                  photoUrl={photo.url as string}
-                  onClick={() =>
-                    photo.photoId && handlePhotoClick(photo.photoId)
-                  }
-                />
+              {dayMarkers.map(marker => (
+                <CustomOverlay
+                  key={marker.dayNumber}
+                  position={marker.position}
+                >
+                  <MiniMapMarker
+                    photoUrl={marker.photoUrl}
+                    label={marker.label}
+                    onClick={() => handleDayClick(marker.dayNumber)}
+                  />
+                </CustomOverlay>
               ))}
             </BackgroundMap>
           ) : (
-            <div className={classes.mapEmpty}>
+            <div className={classes.miniMapEmpty}>
               지도에 표시할 사진이 없습니다
             </div>
           )}
