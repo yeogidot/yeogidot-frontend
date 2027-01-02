@@ -419,6 +419,14 @@
   left: 8px;
 }
 
+/* 어두운 사진·검정 레터박스 위에서도 보이도록 전체화면 전용 대비를 준다. */
+.fullPhotoBack .backButton {
+  background: rgba(18, 28, 42, 0.55);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: #fff;
+}
+
 .state {
   padding: 100px 16px;
   color: #737686;
