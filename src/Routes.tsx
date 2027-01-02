@@ -8,6 +8,7 @@ import EditTravelPage from './domains/edit/pages/EditTravelPage/EditTravelPage';
 import TravelDiaryPage from './domains/travel/pages/TravelDiaryPage/TravelDiaryPage';
 import TravelDiaryEditPage from './domains/travel/pages/TravelDiaryEditPage/TravelDiaryEditPage';
 import TravelPhotoComment from './domains/travel/pages/TravelPhotoComment/TravelPhotoComment';
+import TravelPhotoFullscreen from './domains/travel/pages/TravelPhotoFullscreen/TravelPhotoFullscreen';
 import NewTravelPage from './domains/new/pages/NewTravelPage/NewTravelPage';
 import NewTravelPhotoPage from './domains/new/pages/NewTravelPhotoPage/NewTravelPhotoPage';
 import EditTravelHome from './domains/edit/pages/EditTravelHome/EditTravelHome';
@@ -132,6 +133,11 @@ const router = createBrowserRouter([
           {
             path: '/travel/:travelId/photos/:photoId/travel-photo-comment',
             Component: TravelPhotoComment,
+          },
+          {
+            // 전체화면을 별도 경로로 두고 히스토리에 남긴다. (JIH-65)
+            path: '/travel/:travelId/photos/:photoId/travel-photo-comment/fullscreen',
+            Component: TravelPhotoFullscreen,
           },
         ],
       },
