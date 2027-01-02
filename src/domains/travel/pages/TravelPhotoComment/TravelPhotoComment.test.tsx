@@ -130,19 +130,6 @@ function travelWithComments(comments: Comment[]) {
   };
 }
 
-function travelWithPhoto(overrides: Record<string, unknown>) {
-  return {
-    ...travelResponse,
-    data: {
-      ...travelResponse.data,
-      days: travelResponse.data.days.map(day => ({
-        ...day,
-        photos: day.photos.map(photo => ({ ...photo, ...overrides })),
-      })),
-    },
-  };
-}
-
 async function renderPhotoCommentPage() {
   return render(
     <MemoryRouter initialEntries={['/travel/1/photos/10/travel-photo-comment']}>
@@ -150,6 +137,10 @@ async function renderPhotoCommentPage() {
         <Route
           path="/travel/:travelId/photos/:photoId/travel-photo-comment"
           element={<TravelPhotoComment />}
+        />
+        <Route
+          path="/travel/:travelId/photos/:photoId/travel-photo-comment/fullscreen"
+          element={<div data-testid="fullscreen-route">전체화면 라우트</div>}
         />
       </Routes>
     </MemoryRouter>
@@ -336,50 +327,26 @@ describe('TravelPhotoComment', () => {
       .not.toBeInTheDocument();
   });
 
-  it('촬영 날짜가 없는 사진에서 생성일 표시 그대로 적용하면 촬영 날짜를 저장하지 않는다', async () => {
-    getTravel.mockResolvedValue(
-      travelWithPhoto({ takenAt: null, createdDate: '2026-10-11T17:42:00' })
-    );
-
+  it('전체화면 보기 버튼은 전체화면 경로로 이동한다', async () => {
     const screen = await renderPhotoCommentPage();
-    await screen.getByRole('button', { name: '전체화면 보기' }).click();
-    await screen.getByRole('button', { name: '적용' }).click();
 
-    expect(updatePhotoTakenTime).not.toHaveBeenCalled();
-    expect(updatePhotoInfo).not.toHaveBeenCalled();
+    await screen.getByRole('button', { name: '전체화면 보기' }).click();
+
+    await expect
+      .element(screen.getByTestId('fullscreen-route'))
+      .toBeInTheDocument();
+    await expect
+      .element(screen.getByRole('button', { name: '전체화면 보기' }))
+      .not.toBeInTheDocument();
   });
 
-  it('표기가 다를 뿐 같은 시각의 촬영 날짜는 변경으로 보지 않는다', async () => {
-    // 시트는 datetime-local 왕복으로 "2026-10-11T17:42:00"을 그대로 유지하지만,
-    // 서버 값과 초 단위 표기가 달라 같은 시각인 경우에도 저장하면 안 된다.
-    getTravel.mockResolvedValue(
-      travelWithPhoto({ takenAt: '2026-10-11T17:42:00.000Z' })
-    );
-
+  it('사진을 눌러도 전체화면 경로로 이동한다', async () => {
     const screen = await renderPhotoCommentPage();
-    await screen.getByRole('button', { name: '전체화면 보기' }).click();
-    await screen.getByRole('button', { name: '적용' }).click();
 
-    expect(updatePhotoTakenTime).not.toHaveBeenCalled();
-    expect(updatePhotoInfo).not.toHaveBeenCalled();
-  });
+    await screen.getByRole('img', { name: '여행 사진' }).click();
 
-  it('위치를 바꾸면 사진 PATCH 한 번으로 좌표만 저장한다', async () => {
-    const screen = await renderPhotoCommentPage();
-    await screen.getByRole('button', { name: '전체화면 보기' }).click();
-    await screen.getByRole('button', { name: /부산 광안리/ }).click();
-    // 서버 검색 시트는 검색어를 입력해야 후보가 뜬다 (JIH-68)
-    await screen.getByLabelText('장소 검색').fill('광안리');
-    await screen.getByRole('button', { name: /광안리해수욕장/ }).click();
-    await screen.getByRole('button', { name: '적용' }).click();
-
-    expect(updatePhotoInfo).toHaveBeenCalledWith(
-      10,
-      { latitude: 35.1583, longitude: 129.119 },
-      'test-token'
-    );
-    expect(updatePhotoTakenTime).not.toHaveBeenCalled();
-    // 저장 후 여행 상세를 다시 읽어 서버 기준 표시로 맞춘다.
-    expect(getTravel).toHaveBeenCalledTimes(2);
+    await expect
+      .element(screen.getByTestId('fullscreen-route'))
+      .toBeInTheDocument();
   });
 });

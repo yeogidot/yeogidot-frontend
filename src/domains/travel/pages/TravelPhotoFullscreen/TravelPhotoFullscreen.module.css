@@ -1,0 +1,43 @@
+/* 전체화면 사진 모드 배경: 시트 라운드 밖·사진 아래가 회색 body가 아니라 검정이게
+   화면 전체를 감싼다. (z-index 음수는 조상 배경에 묻힐 수 있어 래퍼로 처리) */
+.fullPhotoScreen {
+  position: fixed;
+  inset: 0;
+  background: #000000;
+  overflow: hidden;
+}
+
+.fullPhotoBack {
+  position: absolute;
+  z-index: 10;
+  top: 59px;
+  left: 8px;
+}
+
+.backButton {
+  display: flex;
+  flex: 0 0 auto;
+  justify-content: center;
+  align-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  color: #121c2a;
+  cursor: pointer;
+}
+
+.backButton svg {
+  width: 24px;
+  height: 24px;
+}
+
+.state {
+  padding: 100px 16px;
+  color: #737686;
+  font-size: 16px;
+  line-height: 24px;
+  text-align: center;
+}
